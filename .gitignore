@@ -1,0 +1,55 @@
+# --- Secrets ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+
+# --- Python / tooling ---
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# --- Data files (uploaded documents, databases, volumes) ---
+data/
+uploads/
+storage/
+volumes/
+backups/
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+
+# --- Model files and caches ---
+models/
+*.gguf
+*.bin
+*.safetensors
+*.onnx
+*.pt
+*.pth
+.cache/
+huggingface/
+.ollama/
+
+# --- App / evaluation output ---
+.chainlit/translations/
+.files/
+eval/results/
+logs/
+*.log
+
+# --- OS / editors ---
+.DS_Store
+.idea/
+.vscode/
