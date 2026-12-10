@@ -4,6 +4,7 @@ Tables are kept as real tables (header row + data rows), never flattened into pr
 so the chunker (Step 2) can keep each table whole.
 """
 
+from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, Field
@@ -56,6 +57,20 @@ class ParsedDocument(BaseModel):
     parser: str
     page_count: int | None = None
     sections: list[Section] = Field(default_factory=list)
+
+    def replace_storage_title(self, storage_name: str, filename: str) -> bool:
+        """Files are stored under their hash, so a parser that names the document after the
+        file (CSV/Excel) gives it a hash as title. Use the original file name instead."""
+        stem = Path(storage_name).stem
+        if self.title != stem:
+            return False
+        nice = Path(filename).stem.replace("_", " ").strip() or filename
+        self.title = nice
+        for section in self.sections:
+            if section.heading == stem:
+                section.heading = nice
+            section.heading_path = [nice if h == stem else h for h in section.heading_path]
+        return True
 
     @property
     def tables(self) -> list[Table]:

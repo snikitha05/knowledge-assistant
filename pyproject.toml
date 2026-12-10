@@ -24,6 +24,7 @@ dependencies = [
     "unstructured[docx,pptx]>=0.27.39",
     "torch>=2.15.0",
     "torchvision>=0.29.2",
+    "qdrant-client>=1.15,<1.16",
 ]
 
 [dependency-groups]
@@ -57,6 +58,9 @@ asyncio_default_fixture_loop_scope = "function"
 addopts = "-m 'not integration'"
 markers = [
     "integration: needs the Docker services from `make up` and Ollama running",
+]
+filterwarnings = [
+    "ignore:Payload indexes have no effect in the local Qdrant:UserWarning",
 ]
 
 [tool.ruff.lint.flake8-bugbear]

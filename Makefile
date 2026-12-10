@@ -5,7 +5,7 @@ UV := uv
 LLM_MODEL ?= qwen3:8b
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up up-all down run worker ui test test-all test-worker lint format eval redteam logs ps mem model wait sample-docs migrate ingest documents
+.PHONY: help setup up up-all down run worker ui test test-all test-worker lint format eval redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -45,8 +45,20 @@ worker: ## (Re)build and start the ingestion worker in Docker, then follow its l
 	$(COMPOSE) logs -f --tail=50 worker
 
 DIR ?= sample_docs
-ingest: migrate ## Upload every file in DIR (default sample_docs) via the worker; print a table
+ingest: migrate ## Upload every file in DIR (default sample_docs) via the worker, then index them
 	$(UV) run python scripts/ingest_folder.py $(DIR)
+	@$(MAKE) --no-print-directory index
+
+index: migrate ## Chunk + embed new/changed documents into Qdrant (safe to repeat)
+	$(UV) run python scripts/index_documents.py
+
+reindex: migrate ## Re-index every document into Qdrant
+	$(UV) run python scripts/index_documents.py --all
+
+# Q and ROLE are read by the shell, so questions may contain quotes and apostrophes.
+export Q ROLE
+search: ## Show the top 5 passages for a question: make search Q="..." (no Q: type questions)
+	@$(UV) run python scripts/search.py $${ROLE:+--role "$$ROLE"} "$$Q"
 
 documents: ## Show every stored document and its status
 	$(UV) run python scripts/ingest_folder.py --list

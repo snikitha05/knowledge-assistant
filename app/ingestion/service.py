@@ -281,6 +281,7 @@ async def process_job(
                 note = "Unchanged file, skipped"
                 if meta_changed:
                     note += "; department/access updated"
+                    doc.indexed_version = None  # the search index must pick up the new access
                 _finish(job, JobStatus.SKIPPED_UNCHANGED, note)
                 await session.commit()
                 log.info("job_skipped_unchanged", job_id=str(job_id), filename=job.filename)
@@ -317,6 +318,7 @@ async def process_job(
 
             # 5. Save the new version.
             parsed = result.document
+            parsed.replace_storage_title(job.storage_path, job.filename)
             _apply_metadata(doc, job)
             doc.title = parsed.title
             doc.sha256, doc.storage_path, doc.size_bytes = (

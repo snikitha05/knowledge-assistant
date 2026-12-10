@@ -55,6 +55,16 @@ def print_table(rows: list[list[str]], headers: list[str]) -> None:
     print(line)
 
 
+def _index_label(d: Document) -> str:
+    if d.index_error:
+        return "index failed"
+    if d.indexed_version is None:
+        return "not indexed"
+    if d.indexed_version != d.version:
+        return "out of date"
+    return str(d.chunk_count)
+
+
 async def list_all() -> int:
     s = get_settings()
     configure_logging("WARNING")
@@ -78,7 +88,8 @@ async def list_all() -> int:
             d.page_count or "-",
             d.table_count if d.table_count is not None else "-",
             sum((d.pii_masked or {}).values()),
-            (d.error or "")[:60],
+            _index_label(d),
+            (d.error or d.index_error or "")[:60],
         ]
         for d in docs
     ]
@@ -95,6 +106,7 @@ async def list_all() -> int:
             "Pages",
             "Tables",
             "PII masked",
+            "Search chunks",
             "Error",
         ],
     )

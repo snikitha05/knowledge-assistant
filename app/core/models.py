@@ -62,6 +62,11 @@ class Document(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
     ingested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Search index (Qdrant). indexed_version == version means the chunks are up to date.
+    indexed_version: Mapped[int | None] = mapped_column(Integer)
+    chunk_count: Mapped[int | None] = mapped_column(Integer)
+    indexed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    index_error: Mapped[str | None] = mapped_column(Text)
 
 
 class IngestionJob(Base):

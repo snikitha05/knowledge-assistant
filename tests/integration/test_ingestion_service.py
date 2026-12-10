@@ -133,7 +133,13 @@ async def test_unchanged_file_with_new_access_updates_metadata_only(
 ):
     proc = CountingProcessor()
     name, data = unique_csv()
-    await upload_and_run(sessionmaker, queue, test_db_settings, proc, filename=name, data=data)
+    _, first, _ = await upload_and_run(
+        sessionmaker, queue, test_db_settings, proc, filename=name, data=data
+    )
+    async with sessionmaker() as session:  # pretend Step 2 indexed it
+        indexed = await session.get(Document, first.id)
+        indexed.indexed_version = indexed.version
+        await session.commit()
     status, doc, job = await upload_and_run(
         sessionmaker, queue, test_db_settings, proc, filename=name, data=data, roles=("finance",)
     )
@@ -141,6 +147,18 @@ async def test_unchanged_file_with_new_access_updates_metadata_only(
     assert "access updated" in job.message
     assert doc.allowed_roles == ["finance"]
     assert len(proc.calls) == 1
+    assert doc.indexed_version is None  # the search index must be refreshed with the new access
+
+
+async def test_spreadsheet_title_is_the_file_name_not_the_storage_hash(
+    sessionmaker, queue, test_db_settings
+):
+    name, data = unique_csv()
+    _, doc, _ = await upload_and_run(
+        sessionmaker, queue, test_db_settings, CountingProcessor(), filename=name, data=data
+    )
+    assert doc.title == Path(name).stem.replace("_", " ")
+    assert ParsedDocument.model_validate(doc.parsed).sections[0].heading == doc.title
 
 
 async def test_changed_file_creates_new_version(sessionmaker, queue, test_db_settings):

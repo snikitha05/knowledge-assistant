@@ -120,6 +120,34 @@ class Settings(BaseSettings):
     ingest_wait_timeout_seconds: int = 1800  # used by `make ingest` while waiting for jobs
     ingest_poll_seconds: float = 2.0
 
+    # --- Chunking (Step 2) ---
+    # Chunks follow sections and never cross one. Sizes are in embedding-model tokens.
+    chunk_target_tokens: int = 400
+    chunk_overlap_ratio: float = 0.15  # share of a chunk repeated at the start of the next one
+    # A table above this many tokens is split into row groups, each repeating the header row.
+    chunk_table_max_tokens: int = 2000
+    # A short lead-in just before a table ("The hotel caps are:") goes into the table's chunk.
+    chunk_table_intro_max_tokens: int = 60
+
+    # --- Embeddings (bge-m3: dense + sparse in one pass; runs on the Mac, Apple GPU if present) ---
+    embedding_device: str = "auto"  # auto (mps → cuda → cpu), mps, cuda or cpu
+    embedding_fp16: bool = True  # half precision on a GPU (ignored on the CPU)
+    embedding_batch_size: int = 8
+    embedding_max_length: int = 2048  # tokens per chunk sent to the model (bge-m3 allows 8192)
+    embedding_query_max_length: int = 512
+    embedding_dense_dim: int = 1024
+
+    # --- Vector store (Qdrant) ---
+    qdrant_dense_vector: str = "dense"
+    qdrant_sparse_vector: str = "sparse"
+    qdrant_upsert_batch: int = 64
+    qdrant_timeout_seconds: int = 30
+
+    # --- Search preview (`make search`; full retrieval comes in Step 3) ---
+    search_top_k: int = 5
+    search_prefetch_limit: int = 20  # candidates taken from each of dense and sparse before fusion
+    search_snippet_chars: int = 600
+
     @property
     def database_url(self) -> str:
         """SQLAlchemy async URL (asyncpg driver)."""
