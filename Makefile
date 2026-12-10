@@ -5,7 +5,7 @@ UV := uv
 LLM_MODEL ?= qwen3:8b
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up up-all down run worker ui test test-all lint format eval redteam logs ps mem model wait
+.PHONY: help setup up up-all down run worker ui test test-all lint format eval redteam logs ps mem model wait sample-docs
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -56,6 +56,9 @@ lint: ## Check code style
 format: ## Fix code style
 	$(UV) run ruff check --fix .
 	$(UV) run ruff format .
+
+sample-docs: ## Rebuild the fictional Northwind documents in sample_docs/
+	$(UV) run python scripts/make_sample_docs.py
 
 eval: ## Run evaluation and quality gate (Step 8)
 	@echo "Evaluation is built in Step 8."

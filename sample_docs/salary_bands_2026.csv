@@ -1,0 +1,20 @@
+grade,job_family,example_title,min_gbp,midpoint_gbp,max_gbp,bonus_target_pct,department_owner,confidentiality
+G1,Operations,Office Assistant,24000,27000,30000,0,HR,HR restricted
+G2,Operations,Office Coordinator,28000,31500,35000,0,HR,HR restricted
+G2,Sales,Sales Development Rep,30000,33000,36000,20,HR,HR restricted
+G3,Finance,Accounts Assistant,32000,36000,40000,5,HR,HR restricted
+G3,HR,HR Advisor,34000,38000,42000,5,HR,HR restricted
+G3,Engineering,Software Engineer I,40000,44000,48000,5,HR,HR restricted
+G4,Engineering,Software Engineer II,52000,60000,68000,8,HR,HR restricted
+G4,Sales,Account Executive,45000,50000,55000,30,HR,HR restricted
+G4,Finance,Financial Analyst,44000,49000,54000,8,HR,HR restricted
+G4,HR,HR Business Partner,46000,51000,56000,8,HR,HR restricted
+G5,Engineering,Senior Software Engineer,68000,76500,85000,10,HR,HR restricted
+G5,Sales,Senior Account Executive,58000,64000,70000,35,HR,HR restricted
+G5,Finance,Finance Manager,58000,65000,72000,10,HR,HR restricted
+G6,Engineering,Staff Engineer,85000,95000,105000,12,HR,HR restricted
+G6,Engineering,Engineering Manager,88000,98000,108000,12,HR,HR restricted
+G6,HR,Head of People Operations,72000,80000,88000,12,HR,HR restricted
+G7,Engineering,Director of Engineering,110000,122500,135000,15,HR,HR restricted
+G7,Finance,Finance Director,105000,116500,128000,15,HR,HR restricted
+G8,Executive,Chief Officer,140000,165000,190000,25,HR,HR restricted
