@@ -5,7 +5,7 @@ UV := uv
 LLM_MODEL ?= qwen3:8b
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up up-all down run worker ui test test-all lint format eval redteam logs ps mem model wait sample-docs
+.PHONY: help setup up up-all down run worker ui test test-all test-worker lint format eval redteam logs ps mem model wait sample-docs migrate ingest documents
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -14,12 +14,12 @@ setup: ## Install Python packages and create .env with random passwords
 	$(UV) sync
 	$(UV) run python scripts/setup_env.py
 
-up: ## Start Qdrant, Postgres, Redis, Prometheus, Grafana
-	$(COMPOSE) up -d
+up: ## Start Qdrant, Postgres, Redis, Prometheus, Grafana and the ingestion worker
+	$(COMPOSE) up -d --build
 	@$(MAKE) --no-print-directory wait
 
 up-all: ## Also start Langfuse (observability profile)
-	$(COMPOSE) --profile observability up -d
+	$(COMPOSE) --profile observability up -d --build
 	@$(MAKE) --no-print-directory wait
 
 down: ## Stop all Docker services (data is kept)
@@ -34,11 +34,22 @@ wait: ## Wait until every running container is healthy
 model: ## Download the AI model into Ollama
 	ollama pull $(LLM_MODEL)
 
-run: ## Run the API on http://localhost:8000
+migrate: ## Create/update the database tables (Alembic)
+	$(UV) run alembic upgrade head
+
+run: migrate ## Run the API on http://localhost:8000
 	$(UV) run uvicorn app.main:app --host 127.0.0.1 --port 8000 --reload --no-access-log
 
-worker: ## Run the ingestion worker (Step 1)
-	@echo "The ingestion worker is built in Step 1."
+worker: ## (Re)build and start the ingestion worker in Docker, then follow its logs
+	$(COMPOSE) up -d --build worker
+	$(COMPOSE) logs -f --tail=50 worker
+
+DIR ?= sample_docs
+ingest: migrate ## Upload every file in DIR (default sample_docs) via the worker; print a table
+	$(UV) run python scripts/ingest_folder.py $(DIR)
+
+documents: ## Show every stored document and its status
+	$(UV) run python scripts/ingest_folder.py --list
 
 ui: ## Run the chat screen on http://localhost:8001 (Step 5)
 	@echo "The chat screen is built in Step 5."
@@ -46,8 +57,14 @@ ui: ## Run the chat screen on http://localhost:8001 (Step 5)
 test: ## Unit tests
 	$(UV) run pytest
 
-test-all: ## Unit + integration tests (needs `make up`)
+test-all: ## Unit + integration tests, and OCR tests inside the worker (needs `make up`)
 	$(UV) run pytest -m ""
+	@$(MAKE) --no-print-directory test-worker
+
+test-worker: ## Run the OCR and parser tests inside the worker container (it has Tesseract)
+	$(COMPOSE) run --rm --no-deps -v ./tests:/app/tests:ro -v ./sample_docs:/app/sample_docs:ro \
+	  -v ./pyproject.toml:/app/pyproject.toml:ro worker \
+	  python -m pytest -p no:cacheprovider -q tests/unit/test_parsers_tables.py
 
 lint: ## Check code style
 	$(UV) run ruff check .

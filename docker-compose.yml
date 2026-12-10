@@ -7,7 +7,8 @@ name: knowledge-assistant
 # Containers reach it at http://host.docker.internal:11434 (setting OLLAMA_DOCKER_BASE_URL).
 #
 # Memory limits (mem_limit) keep Docker small on a 16 GB Mac:
-#   default services  ~2.5 GB cap  (qdrant 1g, postgres 512m, prometheus 512m, redis 256m, grafana 256m)
+#   default services  ~4.5 GB cap  (worker 2g, qdrant 1g, postgres 512m, prometheus 512m,
+#                                   redis 256m, grafana 256m)
 #   + observability   ~3.5 GB cap (clickhouse 1.5g, langfuse-web 1.25g, langfuse-worker 512m, minio 256m)
 
 services:
@@ -110,6 +111,34 @@ services:
       timeout: 5s
       retries: 10
 
+  worker:
+    # Ingestion worker: Docling + Tesseract OCR + pandas. Built from worker/Dockerfile.
+    # Measured: ~0.9 GB idle with models loaded, ~1.3 GB peak on the sample documents.
+    mem_limit: 2g
+    build:
+      context: .
+      dockerfile: worker/Dockerfile
+    image: knowledge-assistant-worker:dev
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      QDRANT_URL: http://qdrant:6333
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+    volumes:
+      - ./data/uploads:/app/data/uploads
+      - worker_models:/models
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
   # ---------- Observability profile (`make up-all`) ----------
   clickhouse:
     mem_limit: 1536m
@@ -211,6 +240,7 @@ services:
       NODE_OPTIONS: --max-old-space-size=768  # the web app needs more heap than the worker
 
 volumes:
+  worker_models:
   qdrant_data:
   postgres_data:
   redis_data:

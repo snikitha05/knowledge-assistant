@@ -45,6 +45,7 @@ flowchart LR
 | qwen3:8b (Ollama, Q4) | Natively on Mac, uses the GPU (Metal) | ~5.5 GB |
 | bge-m3 embeddings + bge-reranker-v2-m3 | Inside the API/worker process | ~2.5 GB |
 | Qdrant, Postgres, Redis, Prometheus, Grafana | Docker (8 GB allotted) | ~1.5 GB |
+| Ingestion worker (Docling + Tesseract) | Docker, 2 GB cap | ~0.9 GB idle, ~1.3 GB peak |
 | Langfuse v3 (+ ClickHouse, MinIO) | Docker, `observability` profile, only when needed | ~2.5 GB |
 
 **Why Ollama runs natively, not in Docker:** Docker on a Mac cannot use the GPU, so the model would be 5–10× slower.
@@ -94,6 +95,10 @@ Containers reach it at `http://host.docker.internal:11434`. Development compose 
 - Postgres tables (SQLAlchemy + Alembic): `documents` (id, filename, source_url, sha256, department, allowed_roles[], uploaded_by, status, version, timestamps).
 - **Skip unchanged:** a SHA-256 of the file bytes. If the same hash already exists, the job is marked `skipped_unchanged`. A changed file under the same name creates a new version and replaces the old chunks.
 - Worker Docker image includes `tesseract-ocr` and `tesseract-ocr-eng` (so nothing needs installing on the Mac). Locally the worker runs in Docker.
+- **Cleaning** (`app/ingestion/cleaner.py`): Unicode/whitespace tidy-up, broken hyphenation joined, page headers/footers that repeat on most pages removed, PDF heading levels taken from their numbering ("3.1" sits under "3.").
+- **Duplicates** (`app/ingestion/dedup.py`): same bytes under another name, same text in a different file (content hash) and near-duplicates (64-bit SimHash) are marked `duplicate` and not indexed again.
+- **Personal data masking** at ingestion (`app/guardrails/pii.py`, Presidio pattern recognizers): payment cards, IBANs, NI/SSN/NHS/passport numbers and personal webmail addresses become `<ENTITY>`. Work contact details are kept on purpose (the assistant must answer "who is the Head of IT?"). The entity list is in config.
+- API: `POST /documents` (upload), `POST /documents/url`, `GET /documents`, `GET /documents/{id}`, `GET /documents/{id}/preview`, `GET /jobs/{id}`. `make ingest DIR=…` uploads a folder (with its `manifest.yaml`) through the same queue and prints a status table; `make documents` lists everything.
 
 **Tests:** one fixture per format in `sample_docs/`; a scanned PNG is OCR'd to its expected text; CSV/XLSX headers are preserved; a duplicate upload is skipped; department and roles are stored.
 

@@ -6,6 +6,7 @@ Defaults are safe for local development. Secrets have no usable default;
 """
 
 from functools import lru_cache
+from pathlib import Path
 
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -52,6 +53,83 @@ class Settings(BaseSettings):
     llm_fallback_model: str = "qwen2.5:7b-instruct"
     embedding_model: str = "BAAI/bge-m3"
     reranker_model: str = "BAAI/bge-reranker-v2-m3"
+
+    # --- Document storage and upload limits ---
+    upload_dir: Path = Path("data/uploads")
+    max_upload_mb: int = 50
+    supported_extensions: list[str] = [
+        ".pdf", ".docx", ".pptx", ".html", ".htm", ".png", ".jpg", ".jpeg", ".tif", ".tiff",
+        ".csv", ".xlsx",
+    ]  # fmt: skip
+    departments: list[str] = ["General", "HR", "IT", "Finance", "Sales", "Legal", "Operations"]
+    default_allowed_roles: list[str] = ["all"]
+    default_uploaded_by: str = "system"
+
+    # --- Parsing (Docling + OCR) ---
+    ocr_enabled: bool = True
+    ocr_engine: str = "tesseract"  # tesseract (in the worker image) or "auto" (Docling's choice)
+    ocr_languages: list[str] = ["eng"]
+    docling_table_structure: bool = True
+    docling_num_threads: int = 4
+    parser_fallback_enabled: bool = True  # Unstructured, if Docling fails on a file
+    parser_fallback_types: list[str] = ["docx", "pptx", "html"]  # its PDF extra is too heavy
+    preview_max_chars: int = 20000
+
+    # --- Cleaning ---
+    # A text block repeated on at least this many pages (and this share of pages) is a
+    # page header/footer and gets removed.
+    boilerplate_min_pages: int = 3
+    boilerplate_min_page_ratio: float = 0.5
+
+    # --- Duplicate detection ---
+    near_duplicate_enabled: bool = True
+    near_duplicate_max_hamming: int = 3  # SimHash bits that may differ (out of 64)
+    near_duplicate_min_chars: int = 200  # shorter texts are not compared
+
+    # --- Personal data masking at ingestion ---
+    # Business contact details (office phones, work emails) are kept on purpose: the
+    # assistant must answer "who is the Head of IT?". High-risk identifiers are masked.
+    pii_masking_enabled: bool = True
+    pii_entities: list[str] = [
+        "CREDIT_CARD", "IBAN_CODE", "UK_NINO", "UK_NHS", "US_SSN", "UK_PASSPORT",
+        "PERSONAL_EMAIL",
+    ]  # fmt: skip
+    pii_min_score: float = 0.5
+    pii_context_window_chars: int = 40  # hint words ("passport", "NI number") this close before
+    pii_context_boost: float = 0.4  # ...raise a weak pattern match by this much
+    pii_personal_email_domains: list[str] = [
+        "gmail.com", "googlemail.com", "yahoo.com", "yahoo.co.uk", "hotmail.com",
+        "hotmail.co.uk", "outlook.com", "live.com", "icloud.com", "me.com", "aol.com",
+        "proton.me", "protonmail.com", "gmx.com", "gmx.de",
+    ]  # fmt: skip
+    pii_mask_template: str = "<{entity}>"
+
+    # --- Web page (URL) ingestion ---
+    url_fetch_timeout_seconds: float = 20.0
+    url_fetch_max_bytes: int = 10_000_000
+    url_fetch_max_redirects: int = 5
+    url_fetch_allow_private_hosts: bool = False  # blocks localhost / internal addresses
+    url_fetch_user_agent: str = "KnowledgeAssistantBot/0.1"
+
+    # --- Background worker (arq on Redis) ---
+    ingest_queue_name: str = "ingestion"
+    worker_max_jobs: int = 1  # Docling is memory-hungry; one file at a time on a 16 GB Mac
+    worker_job_timeout_seconds: int = 900
+    worker_max_tries: int = 2
+    worker_warmup: bool = True  # load Docling models when the worker starts
+    ingest_wait_timeout_seconds: int = 1800  # used by `make ingest` while waiting for jobs
+    ingest_poll_seconds: float = 2.0
+
+    @property
+    def database_url(self) -> str:
+        """SQLAlchemy async URL (asyncpg driver)."""
+        return self.postgres_dsn.replace("postgresql://", "postgresql+asyncpg://", 1)
+
+    @property
+    def redis_url(self) -> str:
+        password = self.redis_password.get_secret_value()
+        auth = f":{password}@" if password else ""
+        return f"redis://{auth}{self.redis_host}:{self.redis_port}/{self.redis_db}"
 
     @property
     def postgres_dsn(self) -> str:

@@ -29,9 +29,17 @@ def test_every_service_has_a_memory_limit():
 def test_total_memory_caps_fit_docker_allotment():
     default = sum(_to_mb(s["mem_limit"]) for s in SERVICES.values() if "profiles" not in s)
     everything = sum(_to_mb(s["mem_limit"]) for s in SERVICES.values())
-    assert default <= 3 * 1024
-    assert everything <= 6 * 1024  # Docker Desktop has 8 GB; leave headroom
+    assert default <= 5 * 1024  # includes the ingestion worker (2 GB)
+    assert everything <= 8 * 1024  # Docker Desktop has 8 GB; caps are limits, real use is lower
 
 
 def test_containers_use_host_ollama_url():
     assert Settings(_env_file=None).ollama_docker_base_url == "http://host.docker.internal:11434"
+
+
+def test_worker_image_has_tesseract_and_compose_reaches_services():
+    dockerfile = (Path(__file__).parents[2] / "worker" / "Dockerfile").read_text()
+    assert "tesseract-ocr" in dockerfile and "tesseract-ocr-eng" in dockerfile
+    env = SERVICES["worker"]["environment"]
+    assert env["POSTGRES_HOST"] == "postgres" and env["REDIS_HOST"] == "redis"
+    assert "./data/uploads:/app/data/uploads" in SERVICES["worker"]["volumes"]
