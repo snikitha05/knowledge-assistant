@@ -33,3 +33,13 @@
   - Postgres has a second database, `langfuse`. It is created by `infra/postgres/init/` on the first start only.
   - Qdrant has no API key locally (only reachable from this Mac). Add one in Step 10.
   - Prometheus already scrapes `host.docker.internal:8000/metrics`. That target shows "down" until Step 7 adds `/metrics`.
+- **2026-12-11, 16 GB Mac tuning (after Step 0):**
+  - Removed the `ollama` Docker service. Ollama runs only natively on the Mac. Containers use `OLLAMA_DOCKER_BASE_URL` (http://host.docker.internal:11434); an integration test checks this works.
+  - Added a `mem_limit` to every Docker service. The default services are capped at about 2.5 GB, and the Langfuse profile adds about 3.5 GB.
+  - langfuse-web crashed (out of memory) at a 768 MB cap. It now has a 1.25 GB cap with 768 MB for Node.js.
+  - Fixed `make wait`, which treated containers without a healthcheck as failures.
+  - Added `make mem`.
+  - Measured with everything running at once: Docker containers 2.7 GB (the default services alone use about 0.4 GB), the Docker VM process about 1 GB more, qwen3:8b 5.6 GB on the GPU.
+  - The Mac was already using about 15 GB of RAM and about 12 GB of swap, partly because of other open apps.
+  - Decision: keep Langfuse off by default and start it only for Step 7 work.
+

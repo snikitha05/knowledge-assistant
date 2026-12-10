@@ -44,7 +44,10 @@ class Settings(BaseSettings):
     qdrant_collection: str = "knowledge"
 
     # --- Ollama / models ---
+    # Ollama runs natively on the Mac (GPU). Processes on the Mac use ollama_base_url;
+    # Docker containers (e.g. the worker) use ollama_docker_base_url.
     ollama_base_url: str = "http://localhost:11434"
+    ollama_docker_base_url: str = "http://host.docker.internal:11434"
     llm_model: str = "qwen3:8b"
     llm_fallback_model: str = "qwen2.5:7b-instruct"
     embedding_model: str = "BAAI/bge-m3"

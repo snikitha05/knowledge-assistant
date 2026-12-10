@@ -5,7 +5,7 @@ UV := uv
 LLM_MODEL ?= qwen3:8b
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up up-all down run worker ui test test-all lint format eval redteam logs ps model wait
+.PHONY: help setup up up-all down run worker ui test test-all lint format eval redteam logs ps mem model wait
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -23,11 +23,11 @@ up-all: ## Also start Langfuse (observability profile)
 	@$(MAKE) --no-print-directory wait
 
 down: ## Stop all Docker services (data is kept)
-	$(COMPOSE) --profile observability --profile linux down
+	$(COMPOSE) --profile observability down
 
 wait: ## Wait until every running container is healthy
 	@for i in $$(seq 1 60); do \
-	  if ! $(COMPOSE) ps --format '{{.Health}}' | grep -qvE '^healthy$$'; then echo "All services healthy."; exit 0; fi; \
+	  if ! $(COMPOSE) ps -a --format '{{.Status}}' | grep -qE 'starting|unhealthy|Restarting|Exited'; then echo "All services healthy."; exit 0; fi; \
 	  sleep 3; \
 	done; echo "Some services are not healthy:"; $(COMPOSE) ps; exit 1
 
@@ -68,3 +68,7 @@ logs: ## Follow logs of the Docker services
 
 ps: ## Show Docker services and their health
 	$(COMPOSE) ps
+
+mem: ## Show memory used by each Docker service and by Ollama
+	@docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}'
+	@ollama ps

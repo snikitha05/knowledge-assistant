@@ -48,7 +48,7 @@ flowchart LR
 | Langfuse v3 (+ ClickHouse, MinIO) | Docker, `observability` profile, only when needed | ~2.5 GB |
 
 **Why Ollama runs natively, not in Docker:** Docker on a Mac cannot use the GPU, so the model would be 5–10× slower.
-Containers reach it at `http://host.docker.internal:11434`. On the Linux production server, Ollama runs as a compose service.
+Containers reach it at `http://host.docker.internal:11434`. Development compose has **no** Ollama service. On the Linux production server, Ollama is a service in `docker-compose.prod.yml` (Step 10).
 
 ## Model choices
 - **LLM:** `qwen3:8b` via Ollama (fallback `qwen2.5:7b-instruct`). Good instruction-following and citation discipline, fits in 16 GB with room for the rest. "Thinking" mode is turned off for answers (faster).
@@ -71,7 +71,7 @@ Containers reach it at `http://host.docker.internal:11434`. On the Linux product
 - `pyproject.toml` (uv), `app/main.py` (FastAPI), `app/core/config.py`, `app/core/logging.py`.
 - JSON logs via structlog. Middleware gives every request an `X-Request-ID` (a new one is created if missing), which appears in every log line and the response header.
 - `GET /health` returns `{"status":"ok"}` when the process is alive. `GET /ready` checks Qdrant, Postgres, Redis and Ollama, and returns 200 or 503 with a per-dependency status.
-- `docker-compose.yml`: qdrant, postgres, redis, prometheus, grafana, with healthchecks and named volumes. Under `profiles: [observability]`: langfuse-web, langfuse-worker, clickhouse, minio. An optional `ollama` service under `profiles: [linux]`.
+- `docker-compose.yml`: qdrant, postgres, redis, prometheus, grafana, with healthchecks and named volumes. Under `profiles: [observability]`: langfuse-web, langfuse-worker, clickhouse, minio. No Ollama container: Ollama runs natively. Every service has a `mem_limit`.
 - `.env.example` (no real secrets). `make setup` creates `.env` with randomly generated passwords.
 - `Makefile`: `setup`, `up`, `up-all`, `down`, `run`, `worker`, `ui`, `test`, `test-all`, `lint`, `format`, `eval`, `logs`, `ps`.
 - Tooling: ruff (lint and format), pytest, pytest-asyncio, httpx.
