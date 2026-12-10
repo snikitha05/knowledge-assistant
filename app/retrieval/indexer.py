@@ -97,7 +97,10 @@ async def index_documents(
     settings: Settings | None = None,
     force: bool = False,
     only: set[uuid.UUID] | None = None,
+    cache=None,
 ) -> list[IndexResult]:
+    """Index what changed. If anything was added, replaced or removed, `cache` (a
+    RetrievalCache) is cleared so no one gets results from the old documents."""
     s = settings or get_settings()
     await asyncio.to_thread(store.ensure_collection)
     results: list[IndexResult] = []
@@ -137,4 +140,9 @@ async def index_documents(
     removed = await asyncio.to_thread(store.delete_except, keep)
     if removed:
         log.info("index_swept", removed_docs=len(removed))
+    changed = removed or any(
+        r.status in (IndexStatus.INDEXED, IndexStatus.REMOVED) for r in results
+    )
+    if changed and cache is not None:
+        await cache.invalidate()
     return results

@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from app.core.config import get_settings  # noqa: E402
 from app.core.db import make_engine, make_sessionmaker  # noqa: E402
 from app.core.logging import configure_logging  # noqa: E402
+from app.retrieval.cache import RetrievalCache, make_redis  # noqa: E402
 from app.retrieval.embedder import get_embedder  # noqa: E402
 from app.retrieval.indexer import IndexStatus, index_documents  # noqa: E402
 from app.retrieval.vector_store import VectorStore  # noqa: E402
@@ -37,7 +38,10 @@ async def main(force: bool) -> int:
     store = VectorStore(settings=s)
     started = time.monotonic()
     print("Indexing documents into Qdrant (the embedding model loads on first use)...")
-    results = await index_documents(make_sessionmaker(engine), get_embedder(), store, s, force)
+    redis = make_redis(s)
+    results = await index_documents(make_sessionmaker(engine), get_embedder(), store, s, force,
+                                    cache=RetrievalCache(redis, s))  # fmt: skip
+    await redis.aclose()
     await engine.dispose()
     rows = [
         [r.filename, r.department, ", ".join(r.allowed_roles), LABELS[r.status], r.chunks, r.note]

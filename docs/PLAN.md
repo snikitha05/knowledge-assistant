@@ -129,6 +129,7 @@ Containers reach it at `http://host.docker.internal:11434`. Development compose 
 - **Follow-up rewrite** (`prompts/rewrite.yaml`): turns "and how many days is it?" plus chat history into a standalone question. Skipped when there is no history.
 - **Hybrid search:** a Qdrant Query API prefetch over dense and sparse, fused with RRF, with top-k from config.
 - **Permission filter inside the search:** a Qdrant `Filter` on `allowed_roles` matching any of the user's roles (or `all`). It is applied in the query itself, never afterwards.
+  *(Done 2026-12-11: users also have **departments**; the filter requires both the role match and the department match, so a user can be kept out of whole departments such as HR and Finance.)*
 - **Re-ranking:** bge-reranker-v2-m3 over the top ~20 candidates, keeping the top ~5.
 - **Minimum relevance cut-off:** reranker score below the threshold in config means the passage is dropped. If nothing remains, the system refuses.
 - **Cache:** Redis, keyed by hash(normalised question, sorted roles, prompt version, index version). TTL is in config. It is cleared whenever documents change.
@@ -136,8 +137,8 @@ Containers reach it at `http://host.docker.internal:11434`. Development compose 
 **Tests:** a "sales" user never receives an "HR-only" chunk (unit and integration); the cut-off yields an empty result for off-topic questions; the rewrite makes follow-ups standalone; a cache hit skips search.
 
 **Done when**
-- [ ] Asking about parental leave as an **HR** user returns the HR policy. Asking as a **sales** user returns nothing from it.
-- [ ] Asking the same question twice: the second answer is almost instant (cache).
+- [x] Asking about parental leave as an **HR** user returns the HR policy. Asking as a **sales** user returns nothing from it.
+- [x] Asking the same question twice: the second answer is almost instant (cache).
 
 ## Step 4: Answers with citations
 **Goal:** grounded answers, every fact cited, honest refusals.

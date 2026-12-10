@@ -5,7 +5,7 @@ UV := uv
 LLM_MODEL ?= qwen3:8b
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up up-all down run worker ui test test-all test-worker lint format eval redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search
+.PHONY: help setup up up-all down run worker ui test test-all test-worker lint format eval redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users demo-retrieval
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -55,10 +55,19 @@ index: migrate ## Chunk + embed new/changed documents into Qdrant (safe to repea
 reindex: migrate ## Re-index every document into Qdrant
 	$(UV) run python scripts/index_documents.py --all
 
-# Q and ROLE are read by the shell, so questions may contain quotes and apostrophes.
-export Q ROLE
-search: ## Show the top 5 passages for a question: make search Q="..." (no Q: type questions)
-	@$(UV) run python scripts/search.py $${ROLE:+--role "$$ROLE"} "$$Q"
+# Q, USER and ROLE are read by the shell, so questions may contain quotes and apostrophes.
+# USER is the demo user to search as. It defaults to hr_manager (the shell's own $$USER is ignored).
+SEARCH_USER := $(if $(filter command line,$(origin USER)),$(USER),hr_manager)
+export Q ROLE SEARCH_USER
+search: ## Passages a user gets: make search Q="..." USER=staff_member (no Q: type questions; ROLE=x: raw preview)
+	@if [ -n "$$ROLE" ]; then $(UV) run python scripts/search.py --role "$$ROLE" "$$Q"; \
+	else $(UV) run python scripts/search.py --user "$$SEARCH_USER" "$$Q"; fi
+
+seed-users: migrate ## Create the demo users (hr_manager, staff_member); safe to repeat
+	$(UV) run python scripts/seed_users.py
+
+demo-retrieval: ## Same 5 questions as hr_manager and staff_member, plus a follow-up and a cache hit
+	$(UV) run python scripts/demo_retrieval.py
 
 documents: ## Show every stored document and its status
 	$(UV) run python scripts/ingest_folder.py --list

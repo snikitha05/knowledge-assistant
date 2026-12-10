@@ -148,6 +148,48 @@ class Settings(BaseSettings):
     search_prefetch_limit: int = 20  # candidates taken from each of dense and sparse before fusion
     search_snippet_chars: int = 600
 
+    # --- Retrieval (Step 3): rewrite → filtered hybrid search → re-rank → cut-off → cache ---
+    retrieval_candidates: int = 20  # passages from hybrid search handed to the re-ranker
+    rerank_top_k: int = 5  # passages kept after re-ranking
+    # Re-ranker score (0..1) below which a passage is dropped. Calibrated on the 25 README
+    # questions: the best passage of every answerable one scores >= 0.066 (lowest: "which
+    # laptop do developers get"), clearly off-topic ones <= 0.04 (CEO colour 0.002, share price
+    # 0.040). Re-tuned in Step 9's settings sweep.
+    rerank_min_score: float = 0.05
+    reranker_device: str = "auto"  # auto (mps → cuda → cpu), mps, cuda or cpu
+    reranker_fp16: bool = True
+    reranker_batch_size: int = 8
+    reranker_max_length: int = 1024  # tokens for question + passage
+    rewrite_history_turns: int = 6  # most recent chat messages used to rewrite a follow-up
+    rewrite_max_chars: int = 500  # a longer rewrite is rejected (the original question is used)
+    retrieval_cache_enabled: bool = True
+    retrieval_cache_ttl_seconds: int = 3600
+    retrieval_cache_prefix: str = "retrieval:cache:"
+    retrieval_index_version_key: str = "retrieval:index_version"
+
+    # --- LLM calls (Ollama) ---
+    llm_temperature: float = 0.0
+    llm_timeout_seconds: float = 60.0
+    llm_retries: int = 2
+    llm_keep_alive: str = "10m"  # how long Ollama keeps the model in memory after a call
+
+    # --- Prompts ---
+    prompts_dir: Path = Path("prompts")
+
+    # --- Users and access groups ---
+    # A user may read a passage only if BOTH match: one of the user's roles is in the
+    # document's allowed_roles (or the document allows "all"), AND the document's department
+    # is one of the user's departments (or the user's departments include "all").
+    everyone_role: str = "all"
+    all_departments: str = "all"
+    # Demo/test users created by `make seed-users` (passwords come in Step 5).
+    demo_users: list[dict] = [
+        {"username": "hr_manager", "display_name": "HR Manager",
+         "roles": ["hr", "admin"], "departments": ["all"]},
+        {"username": "staff_member", "display_name": "Staff Member",
+         "roles": ["staff"], "departments": ["General", "IT"]},
+    ]  # fmt: skip
+
     @property
     def database_url(self) -> str:
         """SQLAlchemy async URL (asyncpg driver)."""

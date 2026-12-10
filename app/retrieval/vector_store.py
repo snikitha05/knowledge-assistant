@@ -9,12 +9,16 @@ document never disappears from search in between.
 
 import uuid
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from qdrant_client import QdrantClient, models
 
 from app.core.config import Settings, get_settings
 from app.core.logging import get_logger
 from app.retrieval.embedder import Embedding
+
+if TYPE_CHECKING:
+    from app.core.access import AccessScope
 
 log = get_logger(__name__)
 _POINT_NAMESPACE = uuid.UUID("5b0f6a52-9d7e-4c1e-8f4b-2f1d6c0a9e11")
@@ -181,17 +185,24 @@ class VectorStore:
     # ---------- searching ----------
 
     def hybrid_search(
-        self, query: Embedding, limit: int | None = None, roles: list[str] | None = None
+        self,
+        query: Embedding,
+        limit: int | None = None,
+        roles: list[str] | None = None,
+        scope: "AccessScope | None" = None,
     ) -> list[SearchHit]:
         """Dense + sparse search fused with Reciprocal Rank Fusion.
 
-        `roles=None` searches everything (admin preview). Otherwise only chunks whose
-        allowed_roles include one of `roles` or "all" are returned.
+        `scope` (a user's access groups) is the normal way to search: the filter goes inside
+        both the dense and the sparse search. `roles` is a role-only preview for `make search
+        ROLE=…`. With neither, everything is searched (admin preview only).
         """
         s = self.settings
         limit = limit or s.search_top_k
         flt = None
-        if roles is not None:
+        if scope is not None:
+            flt = scope.qdrant_filter(s)
+        elif roles is not None:
             allowed = sorted({*(r.lower() for r in roles), EVERYONE_ROLE})
             role_match = models.FieldCondition(
                 key="allowed_roles", match=models.MatchAny(any=allowed)

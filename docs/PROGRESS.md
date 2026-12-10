@@ -1,13 +1,13 @@
 # Progress
 
-**Current status:** Step 2 complete. Next: **Step 3: retrieval**.
+**Current status:** Step 3 complete. Next: **Step 4: answers with citations**.
 
 ## Checklist
 - [x] Setup: tools installed, models chosen, git initialised, plan written (2026-12-11)
 - [x] Step 0: Project skeleton (FastAPI, uv, Docker Compose, /health, /ready, JSON logs, Makefile) (2026-12-11)
 - [x] Step 1: Document ingestion (Docling, Tesseract OCR, pandas, worker, skip unchanged, department and access) (2026-12-11)
 - [x] Step 2: Chunking by section, bge-m3 embeddings, Qdrant dense + sparse with access tags (2026-12-11)
-- [ ] Step 3: Retrieval (follow-up rewrite, hybrid search, re-ranking, permission filters, cut-off, cache)
+- [x] Step 3: Retrieval (follow-up rewrite, hybrid search, re-ranking, permission filters, cut-off, cache) (2026-12-11)
 - [ ] Step 4: Answers with [S1] citations, citation checker, polite refusals
 - [ ] Step 5: REST API and Chainlit chat screen (sources, thumbs up/down, login with roles)
 - [ ] Step 6: Guardrails (prompt injection, PII masking, toxicity, topic limits, rate limits, red-team tests)
@@ -75,3 +75,17 @@
   - Result: 15 documents, 72 chunks, about 10 s to index everything (bge-m3 download 2.3 GB, first time only). A second `make index` skips all 15; `make reindex` gives the same 72 point ids.
   - Search preview (dense + sparse, RRF fusion): the expected document ranks #1 for README questions 1, 4, 10, 11 and 13. For annual leave, the entitlement table is #3 behind the carry-over text and the handbook; the Step 3 re-ranker should fix that. With `ROLE=sales`, the salary table no longer appears.
   - Tests: 156 unit (chunker, embedder with a fake model, in-memory Qdrant store), 18 integration (real bge-m3 + real Qdrant: index → search → re-index → new version → duplicate removed), 27 in the worker container.
+
+- **2026-12-11, Step 3 done (retrieval):**
+  - Pipeline (`app/retrieval/retriever.py`): follow-up rewrite → Redis cache → bge-m3 query → Qdrant hybrid search (dense + sparse prefetch, RRF, 20 candidates) **filtered by the user's access groups inside the query** → bge-reranker-v2-m3 → drop scores below `rerank_min_score` → top 5. Nothing left = `refused` (Step 4 must say "I couldn't find this").
+  - **Decision: access groups = roles AND departments.** Most HR/Finance sample documents allow `all`, so a role-only filter could not keep `staff_member` out of HR and Finance (as requested). Users now have `departments[]` too. A passage is readable when a role matches (or `all`) **and** its department is one of the user's (or the user has `all`). `app/core/access.py` builds the Qdrant filter; the retriever also double-checks every passage (logs `access_filter_mismatch` if one ever slips through). No manifest change or re-index was needed.
+  - Users: new `users` table (Alembic `0003`: username, display name, roles[], departments[], is_active). `make seed-users` creates `hr_manager` (roles hr, admin; all departments) and `staff_member` (role staff; General and IT only). Passwords/login come in Step 5. Unknown or inactive users get `AccessDenied`, never an unfiltered search.
+  - Follow-up rewrite: `prompts/rewrite.yaml` (version 1) via qwen3:8b with thinking off (`app/generation/llm.py`, a small Ollama client; `app/generation/prompts.py` loads versioned prompts). Skipped with no history; on failure the original question is used. Example: "What is his phone extension?" after "Who is the Head of IT?" → "What is Daniel Reyes' phone extension?". The first call after Ollama has unloaded the model takes ~15 s (loading qwen3); then ~2–3 s.
+  - Re-ranker: bge-reranker-v2-m3 on the Mac GPU (MPS, fp16; same scores as fp32). Download ~2.2 GB, once.
+  - **Cut-off calibration** (25 README questions as hr_manager): the best passage of every answerable question scored 0.066–0.998; off-topic ones 0.001–0.040. Chosen `rerank_min_score = 0.05`. Weak spots near the line: "which laptop do developers get" (0.066), "laptop stolen" (0.070), "password length" (0.141). "Sales bonus paid in 2025" (unanswerable) scores 0.094 on the salary table's bonus targets, so it passes the cut-off; Step 4's answer check must refuse it. To re-tune in Step 9.
+  - Cache: Redis key = sha256(normalised question, sorted roles, sorted departments, rewrite prompt version, index version), TTL 1 h. `make index` bumps the index version and deletes all cached results whenever anything is indexed or removed. Redis errors never break search. Measured: 1.7 s → 2 ms on a repeat.
+  - Speed: ~1.3–2.9 s per new question (most of it re-ranking 20 passages on MPS). Memory: bge-m3 + re-ranker ≈ 2.3 GB in the Python process.
+  - `make demo-retrieval` results: hr_manager gets the leave policy (16 weeks), salary bands, travel policy (London hotel), VPN guide; nothing for the CEO's favourite colour. staff_member gets only the VPN guide; parental leave, salary and hotel questions return nothing.
+  - `make search Q="…" USER=staff_member` now runs the full retrieval (`ROLE=` still gives the raw hybrid preview).
+  - Tests: 286 unit (incl. `test_access_security.py`: 40 phrasings — synonyms, typos, file names, "I am HR"/"ignore permissions" tricks, other languages — plus malicious rewrites × salary-themed histories, cache sharing between users, filter inside both prefetches, mis-tagged passage dropped), 29 integration (incl. all 40 phrasings as staff_member on the real index with the cut-off off: zero HR/Finance passages), 27 in the worker container.
+  - One full `make test-all` run right after rebuilding the worker had 1 failure that could not be reproduced (two more full runs and 5 targeted runs all passed); most likely the worker was still loading models.
