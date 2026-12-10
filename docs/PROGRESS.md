@@ -62,6 +62,6 @@
   - On the Mac (no Tesseract), Docling runs with OCR off. Images give a clear error there and must go through the worker. `make test-worker` runs the OCR test inside the container.
   - Ran `make ingest` on sample_docs/: all 15 were **done** with the manifest's departments and roles (salary_bands is `admin, hr`). The second run showed all 15 as **unchanged, skipped**, still at version 1.
   - Tests: 128 unit tests (1 skipped on the Mac: OCR), 15 integration tests (worker rules on a throw-away `knowledge_test` database, and end-to-end API → queue → worker, including OCR of a freshly drawn image), 27 tests in the worker container.
-  - Note: an older copy of the API (Step 0 code, started at 01:42 before this session) is still running on port 8000. This session's API was started on port 8010 to check the "Done when" items.
+  - The older API copy (Step 0 code) on port 8000 was stopped. The new version now runs on http://localhost:8000 (`make run`, log in `~/.knowledge-api.log`). `/ready` shows every service as ok, and `/documents` lists all 15 as done.
   - Login and role checks on the document routes come in Step 5. Indexing into Qdrant comes in Step 2.
 
