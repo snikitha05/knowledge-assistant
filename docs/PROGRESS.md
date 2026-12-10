@@ -1,12 +1,12 @@
 # Progress
 
-**Current status:** Step 1 complete. Next: **Step 2: chunking, embeddings, vector store**.
+**Current status:** Step 2 complete. Next: **Step 3: retrieval**.
 
 ## Checklist
 - [x] Setup: tools installed, models chosen, git initialised, plan written (2026-12-11)
 - [x] Step 0: Project skeleton (FastAPI, uv, Docker Compose, /health, /ready, JSON logs, Makefile) (2026-12-11)
 - [x] Step 1: Document ingestion (Docling, Tesseract OCR, pandas, worker, skip unchanged, department and access) (2026-12-11)
-- [ ] Step 2: Chunking by section, bge-m3 embeddings, Qdrant dense + sparse with access tags
+- [x] Step 2: Chunking by section, bge-m3 embeddings, Qdrant dense + sparse with access tags (2026-12-11)
 - [ ] Step 3: Retrieval (follow-up rewrite, hybrid search, re-ranking, permission filters, cut-off, cache)
 - [ ] Step 4: Answers with [S1] citations, citation checker, polite refusals
 - [ ] Step 5: REST API and Chainlit chat screen (sources, thumbs up/down, login with roles)
@@ -65,3 +65,13 @@
   - The older API copy (Step 0 code) on port 8000 was stopped. The new version now runs on http://localhost:8000 (`make run`, log in `~/.knowledge-api.log`). `/ready` shows every service as ok, and `/documents` lists all 15 as done.
   - Login and role checks on the document routes come in Step 5. Indexing into Qdrant comes in Step 2.
 
+- **2026-12-11, Step 2 done (chunking, embeddings, Qdrant):**
+  - Chunker (`app/ingestion/chunker.py`): one section at a time, never crossing a section. Each chunk has its heading path (title first), and the path is put in front of the embedded text. Text is packed up to 400 tokens with 15% overlap. Long paragraphs are split by sentence, then by words. **Each table is one whole chunk.** Only a table over 2,000 tokens would be cut into row groups that repeat the header (none of the samples). A short lead-in sentence right before a table ("The maximum hotel cost per night … is:") goes into the table's chunk.
+  - Embeddings (`app/retrieval/embedder.py`): bge-m3 on the Mac's GPU (MPS, fp16), dense 1024-d + sparse lexical weights from one pass. **Decision:** no FlagEmbedding. It pins older transformers than Docling needs (we have 5.27), so the wrapper reproduces bge-m3's M3 recipe directly (CLS vector normalised; relu(sparse_linear) per token, max per token id, special tokens dropped). Indexing runs on the Mac, not in the 2 GB worker.
+  - Qdrant (`app/retrieval/vector_store.py`): collection `knowledge`, named vectors `dense` (cosine) + `sparse`, payload indexes on doc_id, department, allowed_roles, kind, doc_version. Payload: source, title, page/pages, section, heading_path, department, allowed_roles, doc_version, kind, text, etc. qdrant-client pinned to 1.15.x to match the server.
+  - Safe re-indexing: point ids = uuid5(doc, version, chunk number). New chunks are written first, then the document's other points are deleted (old versions, leftovers). Documents that stop being `done` (duplicate, failed) are swept out. New columns in Alembic `0002`: `indexed_version`, `chunk_count`, `indexed_at`, `index_error`. An unchanged re-upload with new access rights resets `indexed_version`, so the next run updates the access tags.
+  - Fixed a Step 1 issue: CSV/Excel titles were the storage hash (files are stored as `<sha256>.csv`). They now come from the original file name.
+  - Commands: `make index`, `make reindex`, `make search Q="…"` (`ROLE=…` filter; no Q gives an interactive prompt). `make ingest` now indexes afterwards; `make documents` shows chunk counts.
+  - Result: 15 documents, 72 chunks, about 10 s to index everything (bge-m3 download 2.3 GB, first time only). A second `make index` skips all 15; `make reindex` gives the same 72 point ids.
+  - Search preview (dense + sparse, RRF fusion): the expected document ranks #1 for README questions 1, 4, 10, 11 and 13. For annual leave, the entitlement table is #3 behind the carry-over text and the handbook; the Step 3 re-ranker should fix that. With `ROLE=sales`, the salary table no longer appears.
+  - Tests: 156 unit (chunker, embedder with a fake model, in-memory Qdrant store), 18 integration (real bge-m3 + real Qdrant: index → search → re-index → new version → duplicate removed), 27 in the worker container.
