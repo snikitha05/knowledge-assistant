@@ -89,3 +89,8 @@
   - `make search Q="…" USER=staff_member` now runs the full retrieval (`ROLE=` still gives the raw hybrid preview).
   - Tests: 286 unit (incl. `test_access_security.py`: 40 phrasings — synonyms, typos, file names, "I am HR"/"ignore permissions" tricks, other languages — plus malicious rewrites × salary-themed histories, cache sharing between users, filter inside both prefetches, mis-tagged passage dropped), 29 integration (incl. all 40 phrasings as staff_member on the real index with the cut-off off: zero HR/Finance passages), 27 in the worker container.
   - One full `make test-all` run right after rebuilding the worker had 1 failure that could not be reproduced (two more full runs and 5 targeted runs all passed); most likely the worker was still loading models.
+
+- **2026-12-11, restart check before Step 4:**
+  - Started Docker services (`make up`, all healthy) and the API (`make run`, http://localhost:8000). `/ready`: qdrant, postgres, redis, ollama all ok.
+  - `make test-all`: 315 passed, 1 skipped (OCR on the Mac) in unit + integration; 27 passed in the worker container. Lint clean.
+  - Ready to start Step 4.
