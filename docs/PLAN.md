@@ -160,15 +160,15 @@ Containers reach it at `http://host.docker.internal:11434`. Development compose 
 
 **What gets built**
 - REST API under `/api/v1`: `POST /chat` (streaming SSE or JSON), `POST /documents/upload` (file or URL, department, allowed roles), `GET /documents`, `GET /documents/{id}`, `DELETE /documents/{id}`, `POST /feedback` (message id, up/down, comment). Auto docs at http://localhost:8000/docs.
-- Auth: users table (bcrypt passwords, roles). JWT for the API. `make create-user` and demo users (admin, hr, sales) are created by a seed script.
+- Auth: users table (bcrypt passwords, roles). JWT for the API. `make create-user` and demo users are created by a seed script (built as `hr_manager` with roles hr + admin, and `staff_member`; see PROGRESS.md).
 - **Chainlit** UI at http://localhost:8001: password login, streamed answers, clickable sources (side panel showing passage and link to file), thumbs up/down (stored via the feedback endpoint), and an upload button for admins.
 
 **Tests:** API contract tests for every endpoint; auth required; roles enforced on upload/delete; feedback is stored.
 
 **Done when**
-- [ ] Log in at http://localhost:8001 as the demo HR user, ask a question, and see an answer with clickable sources.
-- [ ] Clicking a source shows the passage. Clicking 👍 or 👎 is saved.
-- [ ] http://localhost:8000/docs lists all endpoints.
+- [x] Log in at http://localhost:8001 as the demo HR user, ask a question, and see an answer with clickable sources.
+- [x] Clicking a source shows the passage. Clicking 👍 or 👎 is saved.
+- [x] http://localhost:8000/docs lists all endpoints.
 
 ## Step 6: Guardrails
 **Goal:** safe input and output.

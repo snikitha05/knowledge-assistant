@@ -43,8 +43,9 @@ class Source:
     heading_path: list[str]
     page: int | None
     snippet: str
-    url: str  # link to the original file
+    url: str  # link to the original file (the API turns it into a signed, absolute link)
     score: float  # re-ranker score
+    text: str = ""  # the whole passage, shown when the citation is clicked
 
 
 @dataclass
@@ -98,7 +99,7 @@ def make_source(n: int, p: Passage, settings: Settings) -> Source:
         source=pl.get("source", ""), heading_path=list(pl.get("heading_path") or []),
         page=pl.get("page"), snippet=snippet,
         url=settings.source_file_url.format(doc_id=doc_id) if doc_id else "",
-        score=round(p.rerank_score, 4),
+        score=round(p.rerank_score, 4), text=p.text[: settings.source_text_max_chars],
     )  # fmt: skip
 
 

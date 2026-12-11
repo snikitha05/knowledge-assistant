@@ -60,6 +60,9 @@ class BGEM3Embedder:
         self._device = device
         self._path: Path | None = None
         self._lock = threading.Lock()
+        # One batch at a time on the GPU: the API may index an upload while answering questions.
+        # Taken per batch, so a question can slip in between an upload's batches.
+        self._run_lock = threading.Lock()
 
     # ---------- loading ----------
 
@@ -138,7 +141,9 @@ class BGEM3Embedder:
         results: list[Embedding | None] = [None] * len(texts)
         for start in range(0, len(order), batch_size):
             idx = order[start : start + batch_size]
-            for i, emb in zip(idx, self._encode([texts[i] for i in idx], max_length), strict=True):
+            with self._run_lock:
+                encoded = self._encode([texts[i] for i in idx], max_length)
+            for i, emb in zip(idx, encoded, strict=True):
                 results[i] = emb
         return results  # type: ignore[return-value]
 

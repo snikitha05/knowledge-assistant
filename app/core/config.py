@@ -187,10 +187,55 @@ class Settings(BaseSettings):
     # Nothing is streamed until this many sentences have passed the check.
     answer_min_supported_sentences: int = 1
     source_snippet_chars: int = 300
-    source_file_url: str = "/documents/{doc_id}/file"  # link to the original file in sources[]
-    # Browser-viewable streamed answers at /dev/ask?q=...&user=... (no login: development only,
-    # switched off automatically when app_env is not "development"; Step 5 adds /api/v1/chat).
-    dev_ask_enabled: bool = True
+    source_file_url: str = "/api/v1/documents/{doc_id}/file"  # link to the original file
+    source_text_max_chars: int = 6000  # full passage text shown when a citation is clicked
+
+    # --- REST API, login and chat (Step 5) ---
+    api_prefix: str = "/api/v1"
+    # Address people's browsers use to reach the API (file links in sources are made absolute).
+    public_api_url: str = "http://localhost:8000"
+    jwt_secret: SecretStr = SecretStr("")  # generated into .env by `make setup`
+    jwt_algorithm: str = "HS256"
+    jwt_issuer: str = "knowledge-assistant"
+    jwt_expire_minutes: int = 480  # a login lasts one working day
+    file_link_expire_minutes: int = 60  # signed links to original files in answers
+    password_min_length: int = 8
+    bcrypt_rounds: int = 12
+    # Roles allowed to upload and delete documents.
+    document_admin_roles: list[str] = ["admin"]
+    chat_question_max_chars: int = 1000
+    chat_history_messages: int = 6  # earlier messages of the conversation used for follow-ups
+    conversation_title_chars: int = 80
+    conversation_list_limit: int = 50
+    feedback_comment_max_chars: int = 2000
+    # After an upload, the API waits for the worker and then indexes the document itself
+    # (embedding runs on the Mac), so the new file can be asked about without `make index`.
+    auto_index_after_upload: bool = True
+    auto_index_poll_seconds: float = 2.0
+    auto_index_timeout_seconds: int = 1800
+
+    # --- Chainlit chat screen (Step 5) ---
+    ui_host: str = "127.0.0.1"
+    ui_port: int = 8001
+    ui_api_url: str = "http://localhost:8000"  # how the chat screen reaches the API
+    ui_request_timeout_seconds: float = 180.0
+    ui_upload_poll_seconds: float = 2.0
+    ui_upload_wait_seconds: int = 600
+    ui_upload_ask_timeout_seconds: int = 300
+    ui_feedback_comment_timeout_seconds: int = 120
+    ui_upload_role_choices: list[str] = ["all", "staff", "hr", "finance", "it", "admin"]
+    # One-click example questions on the welcome message; each is shown only to users who may
+    # read its department.
+    ui_example_questions: list[dict] = [
+        {"department": "HR",
+         "question": "How long is parental leave at full pay for the primary carer?"},
+        {"department": "Finance",
+         "question": "What is the maximum hotel cost per night in London?"},
+        {"department": "IT", "question": "What should I do if my laptop is stolen?"},
+        {"department": "General", "question": "When is the Manchester office closed, and why?"},
+        {"department": "IT", "question": "What is the VPN server address?"},
+    ]  # fmt: skip
+    ui_example_questions_shown: int = 3
 
     # --- Prompts ---
     prompts_dir: Path = Path("prompts")
@@ -201,12 +246,13 @@ class Settings(BaseSettings):
     # is one of the user's departments (or the user's departments include "all").
     everyone_role: str = "all"
     all_departments: str = "all"
-    # Demo/test users created by `make seed-users` (passwords come in Step 5).
+    # Demo/test users created by `make seed-users`. Their passwords are public demo logins, so
+    # they are set ONLY when app_env is "development" (never on a real server).
     demo_users: list[dict] = [
-        {"username": "hr_manager", "display_name": "HR Manager",
+        {"username": "hr_manager", "display_name": "HR Manager", "password": "hr-demo-2026",
          "roles": ["hr", "admin"], "departments": ["all"]},
         {"username": "staff_member", "display_name": "Staff Member",
-         "roles": ["staff"], "departments": ["General", "IT"]},
+         "password": "staff-demo-2026", "roles": ["staff"], "departments": ["General", "IT"]},
     ]  # fmt: skip
 
     @property

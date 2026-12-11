@@ -30,6 +30,7 @@ class Reranker:
         self.settings = settings or get_settings()
         self._model, self._tokenizer, self._device = model, tokenizer, device
         self._lock = threading.Lock()
+        self._run_lock = threading.Lock()  # one batch at a time on the GPU (several users)
 
     def _model_dir(self) -> Path:
         from huggingface_hub import snapshot_download
@@ -83,9 +84,10 @@ class Reranker:
                 max_length=s.reranker_max_length, return_tensors="pt",
             )  # fmt: skip
             enc = {k: v.to(self.device) for k, v in enc.items()}
-            with torch.inference_mode():
+            with self._run_lock, torch.inference_mode():
                 logits = self._model(**enc).logits.view(-1).float()
-            scores.extend(torch.sigmoid(logits).cpu().tolist())
+                batch_scores = torch.sigmoid(logits).cpu().tolist()
+            scores.extend(batch_scores)
         return scores
 
 

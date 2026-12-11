@@ -44,7 +44,8 @@ async def test_answer_has_valid_citations(live_settings, question, source, fact)
     assert cited and cited == {s["id"] for s in final["sources"]}  # every marker is listed
     assert source in {s["source"] for s in final["sources"]}
     for s in final["sources"]:
-        assert s["url"] == f"/documents/{s['doc_id']}/file" and s["snippet"]
+        assert s["url"] == f"/api/v1/documents/{s['doc_id']}/file" and s["snippet"]
+        assert s["text"] and s["snippet"].rstrip(" …") in " ".join(s["text"].split())
 
 
 @pytest.mark.parametrize("question", [

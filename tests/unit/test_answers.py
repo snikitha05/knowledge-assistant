@@ -1,11 +1,11 @@
-"""Step 4 answers: prompt, streaming Ollama client, Answerer (fake retrieval + fake LLM), routes."""
+"""Step 4 answers: prompt, streaming Ollama client, Answerer (fake retrieval + fake LLM).
+(The routes that serve answers are tested in test_api_v1.py.)"""
 
 import json
 from pathlib import Path
 
 import httpx
 import pytest
-from fastapi.testclient import TestClient
 
 from app.core.access import AccessScope
 from app.core.config import Settings
@@ -174,7 +174,8 @@ async def test_good_answer_streams_word_by_word_with_sources():
     s1 = ans["sources"][0]
     assert s1["source"] == "hr_leave_policy.pdf" and s1["page"] == 2
     assert s1["heading_path"] == ["hr_leave_policy", "5. Parental leave"]
-    assert s1["url"] == "/documents/doc-1/file" and "16 weeks" in s1["snippet"]
+    assert s1["url"] == "/api/v1/documents/doc-1/file" and "16 weeks" in s1["snippet"]
+    assert s1["text"] == PASSAGES[0].text  # the whole passage, shown when the citation is clicked
     assert ans["prompt"] == a.prompt.tag and ans["raw_answer"] == reply
     assert len(llm.messages) == 1
 
@@ -268,97 +269,3 @@ async def test_staff_cannot_get_salary_answer_and_model_is_not_called():
     assert ans["refused"] and "52,000" not in ans["answer"] and llm.messages == []
     _, ans = await run(a, "What is the salary range for grade G4 Software Engineer II?", HR)
     assert not ans["refused"] and ans["sources"][0]["source"] == "salary_bands_2026.csv"
-
-
-# ---------- routes ----------
-
-
-class StubAnswerer:
-    async def stream(self, question, scope):
-        yield {"type": "retrieval", "standalone_question": question, "rewritten": False,
-               "passages": 1}  # fmt: skip
-        for w in ["Hotels ", "cost ", "£180 ", "[S1]."]:
-            yield {"type": "token", "text": w}
-        yield {"type": "done", "answer": {"refused": False, "sources": [{
-            "id": "S1", "source": "travel.docx", "title": "Travel", "page": None,
-            "heading_path": ["Travel", "3. Hotels"], "url": "/documents/x/file",
-            "snippet": "The maximum hotel cost"}]}}  # fmt: skip
-
-
-@pytest.fixture
-def dev_api(monkeypatch):
-    import app.api.dev_ask as dev
-
-    async def fake_scope(_sm, username):
-        if username != "hr_manager":
-            from app.core.access import AccessDenied
-
-            raise AccessDenied(f"unknown user '{username}'")
-        return HR
-
-    monkeypatch.setattr(dev, "load_scope", fake_scope)
-    monkeypatch.setattr(dev, "get_sessionmaker", lambda: None)
-    monkeypatch.setattr(dev, "get_answerer", lambda: StubAnswerer())
-    from app.main import create_app
-
-    return TestClient(create_app())
-
-
-def test_dev_ask_streams_text_with_sources(dev_api):
-    resp = dev_api.get("/dev/ask", params={"q": "hotel?"})
-    assert resp.status_code == 200 and resp.headers["content-type"].startswith("text/plain")
-    assert resp.text.startswith("Hotels cost £180 [S1].")
-    assert "[S1] travel.docx — 3. Hotels  →  http://testserver/documents/x/file" in resp.text
-
-
-def test_dev_ask_sse(dev_api):
-    resp = dev_api.get("/dev/ask", params={"q": "hotel?", "format": "sse"})
-    events = [json.loads(line[6:]) for line in resp.text.splitlines() if line.startswith("data:")]
-    assert [e["type"] for e in events] == ["retrieval"] + ["token"] * 4 + ["done"]
-
-
-def test_dev_ask_unknown_user_is_refused(dev_api):
-    assert dev_api.get("/dev/ask", params={"q": "x", "user": "nobody"}).status_code == 403
-
-
-def test_dev_ask_not_available_outside_development(monkeypatch):
-    from app.core.config import get_settings
-    from app.main import create_app
-
-    monkeypatch.setattr(get_settings(), "app_env", "production")
-    assert TestClient(create_app()).get("/dev/ask", params={"q": "x"}).status_code == 404
-
-
-def test_original_file_route(tmp_path, monkeypatch):
-    import uuid
-
-    from app.core.config import get_settings
-    from app.core.db import get_session
-    from app.core.models import Document
-    from app.main import create_app
-
-    (tmp_path / "ab").mkdir()
-    (tmp_path / "ab" / "abc.pdf").write_bytes(b"%PDF-1.4 test")
-    docs = {
-        "good": Document(id=uuid.uuid4(), filename="policy.pdf", storage_path="ab/abc.pdf"),
-        "escape": Document(id=uuid.uuid4(), filename="x.pdf", storage_path="../../etc/passwd"),
-        "missing": Document(id=uuid.uuid4(), filename="y.pdf", storage_path=None),
-    }
-
-    class Session:
-        async def get(self, _model, doc_id):
-            return next((d for d in docs.values() if d.id == doc_id), None)
-
-    async def session():
-        yield Session()
-
-    monkeypatch.setattr(get_settings(), "upload_dir", tmp_path)
-    app = create_app()
-    app.dependency_overrides[get_session] = session
-    api = TestClient(app)
-    resp = api.get(f"/documents/{docs['good'].id}/file")
-    assert resp.status_code == 200 and resp.content == b"%PDF-1.4 test"
-    assert 'filename="policy.pdf"' in resp.headers["content-disposition"]
-    assert api.get(f"/documents/{docs['escape'].id}/file").status_code == 404
-    assert api.get(f"/documents/{docs['missing'].id}/file").status_code == 404
-    assert api.get(f"/documents/{uuid.uuid4()}/file").status_code == 404

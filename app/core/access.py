@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from app.core.config import Settings, get_settings
 from app.core.logging import get_logger
 from app.core.models import User
+from app.core.security import hash_password, verify_password
 
 log = get_logger(__name__)
 
@@ -93,7 +94,9 @@ async def load_scope(sessionmaker: async_sessionmaker[AsyncSession], username: s
 async def seed_users(
     sessionmaker: async_sessionmaker[AsyncSession], settings: Settings | None = None
 ) -> list[tuple[str, str]]:
-    """Create or update the demo users from config. Safe to repeat. Returns (username, action)."""
+    """Create or update the demo users from config. Safe to repeat. Returns (username, action).
+
+    Demo passwords are public, so they are only set when app_env is "development"."""
     s = settings or get_settings()
     done: list[tuple[str, str]] = []
     async with sessionmaker() as session:
@@ -108,15 +111,21 @@ async def seed_users(
                 "departments": list(spec["departments"]),
                 "is_active": True,
             }
+            password = spec.get("password") if s.app_env == "development" else None
             if user is None:
-                session.add(User(username=spec["username"], **fields))
+                user = User(username=spec["username"], **fields)
+                if password:
+                    user.password_hash = hash_password(password, s)
+                session.add(user)
                 done.append((spec["username"], "created"))
-            elif any(getattr(user, k) != v for k, v in fields.items()):
-                for k, v in fields.items():
-                    setattr(user, k, v)
-                done.append((spec["username"], "updated"))
-            else:
-                done.append((spec["username"], "unchanged"))
+                continue
+            changed = any(getattr(user, k) != v for k, v in fields.items())
+            for k, v in fields.items():
+                setattr(user, k, v)
+            if password and not verify_password(password, user.password_hash):
+                user.password_hash = hash_password(password, s)
+                changed = True
+            done.append((spec["username"], "updated" if changed else "unchanged"))
         await session.commit()
     log.info("users_seeded", users=done)
     return done

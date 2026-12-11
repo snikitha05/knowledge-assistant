@@ -19,7 +19,8 @@ ENV UV_COMPILE_BYTECODE=1 \
 WORKDIR /app
 COPY pyproject.toml uv.lock ./
 # Dev packages (pytest) are included so the OCR tests can run in this image (`make test-worker`).
-RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-install-project
+# The Chainlit chat screen (`ui` group) runs on the Mac, not here.
+RUN --mount=type=cache,target=/root/.cache/uv uv sync --frozen --no-install-project --no-group ui
 
 # Model downloads (Docling layout/table models) go to the worker_models volume.
 ENV HF_HOME=/models/hf XDG_CACHE_HOME=/models/cache

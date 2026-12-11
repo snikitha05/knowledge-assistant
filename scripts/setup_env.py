@@ -1,7 +1,9 @@
 """Create .env from .env.example, replacing every CHANGE_ME with a random secret.
 
-Never overwrites an existing .env. Secrets are hex (64 chars) so they are safe in URLs and shells,
-and valid as Langfuse's 256-bit ENCRYPTION_KEY.
+If .env already exists, its values are never changed; only settings that are new in
+.env.example (e.g. JWT_SECRET, added in Step 5) are appended, with fresh random secrets.
+Secrets are hex (64 chars) so they are safe in URLs and shells, and valid as Langfuse's
+256-bit ENCRYPTION_KEY.
 """
 
 import secrets
@@ -11,23 +13,52 @@ from pathlib import Path
 PLACEHOLDER = "CHANGE_ME"
 
 
+def fill(line: str) -> str:
+    if not line.lstrip().startswith("#") and line.endswith(f"={PLACEHOLDER}"):
+        return line[: -len(PLACEHOLDER)] + secrets.token_hex(32)
+    return line
+
+
 def render(template: str) -> str:
-    lines = []
-    for line in template.splitlines():
-        if not line.lstrip().startswith("#") and line.endswith(f"={PLACEHOLDER}"):
-            line = line[: -len(PLACEHOLDER)] + secrets.token_hex(32)
-        lines.append(line)
-    return "\n".join(lines) + "\n"
+    return "\n".join(fill(line) for line in template.splitlines()) + "\n"
+
+
+def keys_of(text: str) -> set[str]:
+    return {
+        line.split("=", 1)[0].strip()
+        for line in text.splitlines()
+        if "=" in line and not line.lstrip().startswith("#")
+    }
+
+
+def missing_lines(template: str, existing: str) -> list[str]:
+    """Settings in the template that .env does not have yet, with secrets filled in."""
+    have = keys_of(existing)
+    return [
+        fill(line)
+        for line in template.splitlines()
+        if "=" in line and not line.lstrip().startswith("#")
+        and line.split("=", 1)[0].strip() not in have
+    ]  # fmt: skip
 
 
 def main(root: Path) -> int:
     env, example = root / ".env", root / ".env.example"
-    if env.exists():
-        print(".env already exists — leaving it unchanged.")
+    if not env.exists():
+        env.write_text(render(example.read_text()))
+        env.chmod(0o600)
+        print(".env created with new random secrets.")
         return 0
-    env.write_text(render(example.read_text()))
+    current = env.read_text()
+    added = missing_lines(example.read_text(), current)
+    if not added:
+        print(".env already exists and has every setting — leaving it unchanged.")
+        return 0
+    sep = "" if current.endswith("\n") or not current else "\n"
+    env.write_text(current + sep + "\n# --- Added by `make setup` ---\n" + "\n".join(added) + "\n")
     env.chmod(0o600)
-    print(".env created with new random secrets.")
+    names = ", ".join(line.split("=", 1)[0] for line in added)
+    print(f".env kept; added new settings: {names}")
     return 0
 
 

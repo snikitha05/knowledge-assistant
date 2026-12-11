@@ -36,6 +36,16 @@ def get_sessionmaker() -> async_sessionmaker[AsyncSession]:
     return _sessionmaker
 
 
+async def close_db() -> None:
+    """Close the shared connection pool (app shutdown). The next use opens a new one."""
+    global _sessionmaker
+    if _sessionmaker is not None:
+        engine = _sessionmaker.kw.get("bind")
+        _sessionmaker = None
+        if engine is not None:
+            await engine.dispose()
+
+
 async def get_session() -> AsyncIterator[AsyncSession]:
     """FastAPI dependency."""
     async with get_sessionmaker()() as session:

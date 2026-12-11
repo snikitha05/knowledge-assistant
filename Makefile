@@ -5,7 +5,7 @@ UV := uv
 LLM_MODEL ?= qwen3:8b
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up up-all down run worker ui test test-all test-worker lint format eval redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users demo-retrieval ask demo-answers
+.PHONY: help setup up up-all down run worker ui test test-all test-worker lint format eval redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users create-user demo-retrieval ask demo-answers
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -63,8 +63,13 @@ search: ## Passages a user gets: make search Q="..." USER=staff_member (no Q: ty
 	@if [ -n "$$ROLE" ]; then $(UV) run python scripts/search.py --role "$$ROLE" "$$Q"; \
 	else $(UV) run python scripts/search.py --user "$$SEARCH_USER" "$$Q"; fi
 
-seed-users: migrate ## Create the demo users (hr_manager, staff_member); safe to repeat
+seed-users: migrate ## Create the demo users (hr_manager, staff_member) with demo passwords; safe to repeat
 	$(UV) run python scripts/seed_users.py
+
+# DEPTS, not DEPARTMENTS: make puts command-line variables in the environment, and DEPARTMENTS
+# would override the `departments` setting. The password is asked for (hidden).
+create-user: migrate ## Create/update a user: make create-user NAME=alex ROLES=hr DEPTS=HR,General
+	@$(UV) run python scripts/create_user.py "$(NAME)" --roles "$(ROLES)" --departments "$(DEPTS)"
 
 demo-retrieval: ## Same 5 questions as hr_manager and staff_member, plus a follow-up and a cache hit
 	$(UV) run python scripts/demo_retrieval.py
@@ -78,8 +83,8 @@ demo-answers: ## Eight questions answered with citations (two the documents can'
 documents: ## Show every stored document and its status
 	$(UV) run python scripts/ingest_folder.py --list
 
-ui: ## Run the chat screen on http://localhost:8001 (Step 5)
-	@echo "The chat screen is built in Step 5."
+ui: ## Run the chat screen (Chainlit) on http://localhost:8001 (needs `make run`)
+	$(UV) run chainlit run ui/app.py --host 127.0.0.1 --port 8001 --headless
 
 test: ## Unit tests
 	$(UV) run pytest
