@@ -21,6 +21,15 @@ def _mask_fields(logger, method, event_dict):
     return mask_log_fields(logger, method, event_dict)
 
 
+def _trace_ids(logger, method, event_dict):
+    from app.observability.otel import add_trace_ids
+
+    return add_trace_ids(logger, method, event_dict)
+
+
+_SHARED_PROCESSORS.insert(1, _trace_ids)  # right after request_id (Step 7)
+
+
 def configure_logging(level: str = "INFO", stream=None) -> None:
     """Route both structlog and standard-library logging (uvicorn etc.) to JSON on stdout."""
     formatter = structlog.stdlib.ProcessorFormatter(

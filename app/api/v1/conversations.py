@@ -9,12 +9,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import CurrentUser, get_current_user
+from app.api.deps import CurrentUser, get_current_user, get_question_tracer
 from app.api.v1.chat import owned_conversation
 from app.core.config import Settings, get_settings
 from app.core.db import get_session
 from app.core.logging import get_logger
 from app.core.models import Conversation, Feedback, Message
+from app.observability import metrics
 
 router = APIRouter(tags=["conversations"])
 log = get_logger(__name__)
@@ -106,6 +107,7 @@ async def give_feedback(
     user: CurrentUser = Depends(get_current_user),
     session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
+    tracer=Depends(get_question_tracer),
 ) -> dict:
     comment = (body.comment or "").strip() or None
     if comment and len(comment) > settings.feedback_comment_max_chars:
@@ -137,7 +139,10 @@ async def give_feedback(
         if comment is not None:
             fb.comment = comment
     await session.commit()
-    log.info("feedback_saved", user=user.username, message=str(body.message_id),
+    metrics.FEEDBACK.labels(fb.rating).inc()
+    # Step 7: the rating becomes a score on the answer's Langfuse trace.
+    scored = tracer.score_feedback(row[0].trace_id, fb.rating, fb.comment)
+    log.info("feedback_saved", scored=scored, user=user.username, message=str(body.message_id),
              rating=body.rating, has_comment=bool(fb.comment), created=created)  # fmt: skip
     return {"id": str(fb.id), "message_id": str(body.message_id), "rating": fb.rating,
             "comment": fb.comment, "saved": True, "updated": not created}  # fmt: skip

@@ -18,6 +18,9 @@ through the input checks first; only the **masked** question (personal data and 
 by `<PHONE_NUMBER>`, `<SECRET>`…) is saved, logged, searched and sent to the model. A blocked
 question gets the same event stream with a polite message, `refused: true` and
 `reason: "blocked_<check>"`, and the model is never called.
+
+Monitoring (Step 7): every question is one Langfuse trace (`answer.trace_id`, saved with the
+answer so feedback can be attached to it) and is counted in the Prometheus metrics.
 """
 
 import json
@@ -37,6 +40,7 @@ from app.api.deps import (
     get_current_user,
     get_db_sessionmaker,
     get_input_guard,
+    get_question_tracer,
 )
 from app.core.config import Settings, get_settings
 from app.core.logging import get_logger
@@ -45,6 +49,8 @@ from app.core.security import create_file_token
 from app.generation.answer import WORDS, AnswerResult
 from app.guardrails.rate_limit import chat_ip_limit, chat_user_limit, ip_key, limiter, user_key
 from app.guardrails.types import GuardDecision
+from app.observability import metrics
+from app.observability.tracing import QuestionTrace
 
 router = APIRouter(tags=["chat"])
 log = get_logger(__name__)
@@ -123,7 +129,7 @@ async def save_answer(
             content=answer["answer"], standalone_question=answer.get("standalone_question"),
             sources=answer.get("sources", []), refused=bool(answer.get("refused")),
             reason=answer.get("reason") or None, prompt=answer.get("prompt") or None,
-            timings_ms=answer.get("timings_ms"),
+            timings_ms=answer.get("timings_ms"), trace_id=answer.get("trace_id") or None,
         )  # fmt: skip
         session.add(msg)
         conv = await session.get(Conversation, conversation_id)
@@ -133,11 +139,34 @@ async def save_answer(
         return msg.id
 
 
+def finish_trace(trace: QuestionTrace, answer: dict) -> None:
+    """Close the question's trace with the answer, and count it in the metrics."""
+    metrics.record_answer(answer)
+    outcome = metrics.outcome_of(answer)
+    reason = answer.get("reason") or ""
+    trace.finish(output=answer.get("answer"), tags=[outcome] + ([reason] if reason else []),
+                 metadata={"refused": bool(answer.get("refused")), "reason": reason,
+                           "timings_ms": answer.get("timings_ms"), "tokens": answer.get("tokens"),
+                           "cited": [s.get("id") for s in answer.get("sources", [])],
+                           "passages_given": answer.get("passages_given"),
+                           "cached_retrieval": answer.get("cached_retrieval"),
+                           "guard": answer.get("guard")},
+                 level="WARNING" if outcome != "answered" else None)  # fmt: skip
+
+
+def fail_trace(trace: QuestionTrace, tag: str = "error") -> None:
+    if tag == "error":
+        metrics.record_error()
+    trace.finish(output=CHAT_FAILED if tag == "error" else None, tags=[tag],
+                 level="ERROR" if tag == "error" else "WARNING")  # fmt: skip
+
+
 async def blocked_events(
     sm, user: CurrentUser, question: str, conv_id: uuid.UUID, question_id: uuid.UUID,
-    decision: GuardDecision,
+    decision: GuardDecision, trace: QuestionTrace | None = None,
 ) -> AsyncIterator[dict]:  # fmt: skip
     """A question stopped by the input checks: the polite message, saved like an answer."""
+    trace = trace or QuestionTrace()
     yield {"type": "conversation", "conversation_id": str(conv_id), "question_id": str(question_id)}
     try:
         yield {"type": "retrieval", "standalone_question": question, "rewritten": False,
@@ -147,23 +176,31 @@ async def blocked_events(
         result = AnswerResult(question, question, decision.message, refused=True,
                               reason=f"blocked_{decision.reason}",
                               timings_ms={"guard": decision.timings_ms.get("total", 0.0)},
-                              guard={"input": decision.summary()})  # fmt: skip
+                              guard={"input": decision.summary()},
+                              trace_id=trace.trace_id or "")  # fmt: skip
         answer = result.to_dict()
         message_id = await save_answer(sm, conv_id, answer)
+        finish_trace(trace, answer)
         yield {"type": "done", "conversation_id": str(conv_id), "message_id": str(message_id),
                "answer": answer}  # fmt: skip
     except Exception as exc:
         log.exception("chat_failed", user=user.username, error=str(exc))
+        fail_trace(trace)
         yield {"type": "error", "message": CHAT_FAILED}
+    finally:
+        if trace.active:  # the reader went away before the end
+            fail_trace(trace, "cancelled")
 
 
 async def chat_events(
     answerer, sm, user: CurrentUser, question: str, conv_id: uuid.UUID, question_id: uuid.UUID,
     history: list[dict], root: str, settings: Settings, decision: GuardDecision | None = None,
+    trace: QuestionTrace | None = None,
 ) -> AsyncIterator[dict]:  # fmt: skip
+    trace = trace or QuestionTrace()
     yield {"type": "conversation", "conversation_id": str(conv_id), "question_id": str(question_id)}
     try:
-        async for event in answerer.stream(question, user.scope, history):
+        async for event in answerer.stream(question, user.scope, history, trace=trace):
             if event["type"] != "done":
                 yield event
                 continue
@@ -171,12 +208,18 @@ async def chat_events(
             if decision is not None:
                 answer["guard"] = {**(answer.get("guard") or {}), "input": decision.summary()}
                 answer.setdefault("timings_ms", {})["guard"] = decision.timings_ms.get("total", 0)
+            answer["trace_id"] = trace.trace_id or ""
             message_id = await save_answer(sm, conv_id, answer)
+            finish_trace(trace, answer)
             yield {"type": "done", "conversation_id": str(conv_id), "message_id": str(message_id),
                    "answer": answer}  # fmt: skip
     except Exception as exc:  # the stream has started: report it as an event, not a 500
         log.exception("chat_failed", user=user.username, error=str(exc))
+        fail_trace(trace)
         yield {"type": "error", "message": CHAT_FAILED}
+    finally:
+        if trace.active:  # the reader went away before the end
+            fail_trace(trace, "cancelled")
 
 
 def sse(events: AsyncIterator[dict]) -> AsyncIterator[str]:
@@ -197,25 +240,48 @@ async def chat(
     sm: async_sessionmaker[AsyncSession] = Depends(get_db_sessionmaker),
     answerer=Depends(get_answer_pipeline),
     guard=Depends(get_input_guard),
+    tracer=Depends(get_question_tracer),
     settings: Settings = Depends(get_settings),
 ):
     question = body.question.strip()
     if not question:
         raise HTTPException(422, "The question is empty")
-    decision: GuardDecision = await guard.check(question, user.roles)
-    if decision.reason == "too_long":
-        raise HTTPException(422, decision.message)
-    question = decision.masked_question  # only the masked form is used from here on
-    conv_id, question_id, history = await start_turn(sm, user, body, question, settings)
+    prompt = getattr(getattr(answerer, "prompt", None), "tag", settings.answer_prompt)
+    trace: QuestionTrace = tracer.start_question(
+        user=user.username, prompt_version=prompt,
+        metadata={"roles": list(user.roles), "departments": list(user.departments),
+                  "stream": body.stream, "follow_up": body.conversation_id is not None},
+    )  # fmt: skip
+    try:
+        with trace.stage("input_guard", as_type="guardrail") as st:
+            decision: GuardDecision = await guard.check(question, user.roles)
+            st.update(input=decision.masked_question, output=decision.summary(),
+                      level=None if decision.allowed else "WARNING")  # fmt: skip
+        if decision.reason == "too_long":
+            trace.set_question(decision.masked_question[: settings.conversation_title_chars])
+            answer = {"answer": decision.message, "refused": True, "reason": "blocked_too_long",
+                      "timings_ms": {"guard": decision.timings_ms.get("total", 0.0)}}  # fmt: skip
+            finish_trace(trace, answer)
+            raise HTTPException(422, decision.message)
+        question = decision.masked_question  # only the masked form is used from here on
+        conv_id, question_id, history = await start_turn(sm, user, body, question, settings)
+        trace.set_question(question, str(conv_id))
+    except HTTPException:
+        if trace.active:
+            fail_trace(trace, "rejected")
+        raise
+    except Exception:
+        fail_trace(trace)
+        raise
     log.info("chat_question", user=user.username, conversation=str(conv_id), question=question,
              history=len(history), stream=body.stream, allowed=decision.allowed,
              blocked=decision.reason, masked=decision.masked)  # fmt: skip
     if decision.allowed:
         asked = decision.search_question or question
         events = chat_events(answerer, sm, user, asked, conv_id, question_id, history,
-                             base_url(request, settings), settings, decision)  # fmt: skip
+                             base_url(request, settings), settings, decision, trace)  # fmt: skip
     else:
-        events = blocked_events(sm, user, question, conv_id, question_id, decision)
+        events = blocked_events(sm, user, question, conv_id, question_id, decision, trace)
     if body.stream:
         return StreamingResponse(sse(events), media_type="text/event-stream", headers=SSE_HEADERS)
 

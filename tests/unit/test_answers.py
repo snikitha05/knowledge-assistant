@@ -43,7 +43,7 @@ class FakeRetriever:
     def __init__(self, passages):
         self.passages, self.calls = passages, []
 
-    async def retrieve(self, question, scope, history=None):
+    async def retrieve(self, question, scope, history=None, trace=None):
         self.calls.append((question, scope, history))
         return RetrievalResult(question, question, False, list(self.passages), 20,
                                timings_ms={"total": 1.0})  # fmt: skip

@@ -3,7 +3,7 @@
 import asyncio
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Response
 from slowapi.errors import RateLimitExceeded
 
 from app.api.auto_index import cancel_pending
@@ -15,6 +15,7 @@ from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestIDMiddleware
 from app.core.queue import close_queue
 from app.guardrails.rate_limit import limiter, rate_limited
+from app.observability import ingestion_poller, metrics, otel
 
 DESCRIPTION = """
 Answers questions **only** from the company's documents, citing every fact as `[S1]`, `[S2]`…
@@ -33,6 +34,13 @@ def warm_up_guardrails() -> None:
     guard.toxicity.classifier.load()
 
 
+def flush_traces() -> None:
+    from app.observability.tracing import get_tracer
+
+    if get_tracer.cache_info().currsize:  # only if a tracer was ever made
+        get_tracer().flush()
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     log = get_logger(__name__)
@@ -47,7 +55,10 @@ async def lifespan(_app: FastAPI):
                 log.error("guardrails_warmup_failed", error=str(exc))
 
         task = asyncio.create_task(warm())
+    poller = ingestion_poller.start()  # queue length + document/job counts for /metrics
     yield
+    await ingestion_poller.stop(poller)
+    flush_traces()
     if task is not None and not task.done():
         task.cancel()
     await cancel_pending()
@@ -64,6 +75,16 @@ def create_app() -> FastAPI:
     app.add_exception_handler(RateLimitExceeded, rate_limited)
     app.add_middleware(RequestIDMiddleware)
     app.include_router(health_router)
+    if settings.metrics_enabled:
+        metrics.init_series()
+
+        @app.get(settings.metrics_path, include_in_schema=False)
+        async def prometheus_metrics() -> Response:
+            """Prometheus metrics (no login, like /health; the port is bound to 127.0.0.1)."""
+            body, content_type = metrics.render()
+            return Response(body, media_type=content_type)
+
+    otel.instrument(app, settings)
     app.include_router(v1_router, prefix=settings.api_prefix)
     get_logger(__name__).info("app_created", env=settings.app_env)
     return app

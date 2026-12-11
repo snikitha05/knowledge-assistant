@@ -1,0 +1,321 @@
+# Written by `make dashboards` (scripts/make_dashboards.py); thresholds come from
+# app/core/config.py (alert_*). Edit the script, not this file.
+apiVersion: 1
+groups:
+- orgId: 1
+  name: knowledge-assistant
+  folder: Knowledge Assistant
+  interval: 1m
+  rules:
+  - uid: ka-error-rate
+    title: Error rate above 5%
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 600
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: ((sum(rate(ka_http_requests_total{status=~"5..",route!~"/metrics|/health|/ready"}[5m]))
+          or vector(0)) + (sum(rate(ka_questions_total{outcome="error"}[5m])) or vector(0))) / clamp_min(sum(rate(ka_http_requests_total{route!~"/metrics|/health|/ready"}[5m])),
+          1e-9)
+        instant: true
+        range: false
+        datasource:
+          type: prometheus
+          uid: prometheus
+        intervalMs: 15000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      relativeTimeRange:
+        from: 0
+        to: 0
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+        settings:
+          mode: dropNN
+        datasource:
+          type: __expr__
+          uid: __expr__
+    - refId: C
+      datasourceUid: __expr__
+      relativeTimeRange:
+        from: 0
+        to: 0
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0.05
+        datasource:
+          type: __expr__
+          uid: __expr__
+    noDataState: OK
+    execErrState: Error
+    for: 2m
+    annotations:
+      summary: More than 5% of requests are failing.
+      description: API requests answered with a server error (5xx), or answers that broke off, over the
+        last 5 minutes. Look at ~/.knowledge-api.log and the Errors panel.
+    labels:
+      severity: critical
+      service: knowledge-assistant
+    isPaused: false
+  - uid: ka-slow-answers
+    title: Answers slow (p95 above 20 s)
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 900
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: histogram_quantile(0.95, sum by (le) (rate(ka_answer_duration_seconds_bucket{outcome!="blocked"}[10m])))
+        instant: true
+        range: false
+        datasource:
+          type: prometheus
+          uid: prometheus
+        intervalMs: 15000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      relativeTimeRange:
+        from: 0
+        to: 0
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+        settings:
+          mode: dropNN
+        datasource:
+          type: __expr__
+          uid: __expr__
+    - refId: C
+      datasourceUid: __expr__
+      relativeTimeRange:
+        from: 0
+        to: 0
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 20.0
+        datasource:
+          type: __expr__
+          uid: __expr__
+    noDataState: OK
+    execErrState: Error
+    for: 5m
+    annotations:
+      summary: The slowest 5% of answers take longer than 20 s.
+      description: Usually Ollama is overloaded or the Mac is short of memory (`make mem`). The 'Answer
+        speed' dashboard shows which stage is slow.
+    labels:
+      severity: warning
+      service: knowledge-assistant
+    isPaused: false
+  - uid: ka-queue-stuck
+    title: Ingestion queue stuck
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 1200
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: min_over_time(max(ka_ingestion_queue_length)[15m:])
+        instant: true
+        range: false
+        datasource:
+          type: prometheus
+          uid: prometheus
+        intervalMs: 15000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      relativeTimeRange:
+        from: 0
+        to: 0
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+        settings:
+          mode: dropNN
+        datasource:
+          type: __expr__
+          uid: __expr__
+    - refId: C
+      datasourceUid: __expr__
+      relativeTimeRange:
+        from: 0
+        to: 0
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0
+        datasource:
+          type: __expr__
+          uid: __expr__
+    noDataState: OK
+    execErrState: Error
+    for: 1m
+    annotations:
+      summary: Uploads have been waiting for 15 minutes.
+      description: 'The queue has not been empty for a while: the worker is probably stopped or stuck.
+        Check `docker compose ps` and `docker compose logs worker`.'
+    labels:
+      severity: warning
+      service: knowledge-assistant
+    isPaused: false
+  - uid: ka-refusal-spike
+    title: Refusal spike
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 1200
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: (sum(increase(ka_questions_total{outcome="refused"}[15m])) / clamp_min(sum(increase(ka_questions_total{outcome=~"answered|refused"}[15m])),
+          1)) and on() (sum(increase(ka_questions_total{outcome=~"answered|refused"}[15m])) >= 5)
+        instant: true
+        range: false
+        datasource:
+          type: prometheus
+          uid: prometheus
+        intervalMs: 15000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      relativeTimeRange:
+        from: 0
+        to: 0
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+        settings:
+          mode: dropNN
+        datasource:
+          type: __expr__
+          uid: __expr__
+    - refId: C
+      datasourceUid: __expr__
+      relativeTimeRange:
+        from: 0
+        to: 0
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: gt
+            params:
+            - 0.5
+        datasource:
+          type: __expr__
+          uid: __expr__
+    noDataState: OK
+    execErrState: Error
+    for: 5m
+    annotations:
+      summary: More than 50% of questions were refused in 15 minutes.
+      description: The assistant keeps saying the documents don't contain the answer. Check that documents
+        are indexed (`make documents`) and that Qdrant is up.
+    labels:
+      severity: warning
+      service: knowledge-assistant
+    isPaused: false
+  - uid: ka-api-down
+    title: API not reachable
+    condition: C
+    data:
+    - refId: A
+      relativeTimeRange:
+        from: 300
+        to: 0
+      datasourceUid: prometheus
+      model:
+        refId: A
+        expr: max(up{job="knowledge-api"})
+        instant: true
+        range: false
+        datasource:
+          type: prometheus
+          uid: prometheus
+        intervalMs: 15000
+        maxDataPoints: 43200
+    - refId: B
+      datasourceUid: __expr__
+      relativeTimeRange:
+        from: 0
+        to: 0
+      model:
+        refId: B
+        type: reduce
+        expression: A
+        reducer: last
+        settings:
+          mode: dropNN
+        datasource:
+          type: __expr__
+          uid: __expr__
+    - refId: C
+      datasourceUid: __expr__
+      relativeTimeRange:
+        from: 0
+        to: 0
+      model:
+        refId: C
+        type: threshold
+        expression: B
+        conditions:
+        - evaluator:
+            type: lt
+            params:
+            - 1
+        datasource:
+          type: __expr__
+          uid: __expr__
+    noDataState: Alerting
+    execErrState: Error
+    for: 2m
+    annotations:
+      summary: Prometheus cannot reach the API's /metrics.
+      description: The API on port 8000 is stopped or crashed. Start it with `make run`.
+    labels:
+      severity: critical
+      service: knowledge-assistant
+    isPaused: false

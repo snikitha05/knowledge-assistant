@@ -199,9 +199,9 @@ Containers reach it at `http://host.docker.internal:11434`. Development compose 
 - **Grafana** with a provisioned "Knowledge Assistant" dashboard and alert rules (error rate > 5%, p95 latency > 20 s, queue stuck, refusal spike).
 
 **Done when**
-- [ ] After asking 3 questions, Langfuse shows 3 traces with each step timed.
-- [ ] The Grafana dashboard at http://localhost:3000 shows the questions, latency and refusal rate.
-- [ ] The alert rules are listed in Grafana → Alerting.
+- [x] After asking 3 questions, Langfuse shows 3 traces with each step timed.
+- [x] The Grafana dashboard at http://localhost:3000 shows the questions, latency and refusal rate.
+- [x] The alert rules are listed in Grafana → Alerting.
 
 ## Step 8: Automated evaluation
 **Goal:** measure quality with numbers, and block bad changes.

@@ -73,6 +73,10 @@ async def rate_limited(request: Request, exc: RateLimitExceeded) -> JSONResponse
     retry = 1
     with contextlib.suppress(Exception):  # only for the Retry-After hint
         retry = max(1, math.ceil(exc.limit.limit.get_expiry()))
+    from app.core.middleware import route_of
+    from app.observability import metrics
+
+    metrics.RATE_LIMITED.labels(route_of(request.scope)).inc()
     log.warning("rate_limited", path=request.url.path, key=user_key(request),
                 limit=str(getattr(exc, "detail", "")))  # fmt: skip
     return JSONResponse({"detail": load_messages().get("rate_limited")}, status_code=429,

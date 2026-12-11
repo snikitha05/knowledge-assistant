@@ -20,6 +20,7 @@ import re
 import time
 from collections.abc import AsyncIterator
 from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
 from functools import lru_cache
 
 from app.core.access import AccessScope
@@ -28,9 +29,11 @@ from app.core.logging import get_logger
 from app.generation.citations import Checked, CitationFilter, SentenceSplitter, join_checked
 from app.generation.llm import LLMError
 from app.generation.prompts import Prompt, load_prompt
+from app.observability.tracing import QuestionTrace, mask_text, usage_details
 from app.retrieval.retriever import Passage, RetrievalResult
 
 log = get_logger(__name__)
+RETRIEVAL_STAGES = ("rewrite", "cache", "embed", "search", "rerank")
 WORDS = re.compile(r"\S+\s*")
 
 
@@ -66,6 +69,10 @@ class AnswerResult:
     timings_ms: dict[str, float] = field(default_factory=dict)
     # Guardrail summary: input decision, passages dropped as unsafe, items redacted in the answer.
     guard: dict = field(default_factory=dict)
+    # Step 7: tokens per LLM call ({"answer": {"prompt": n, "completion": m}, "rewrite": {...}})
+    # and the Langfuse / OpenTelemetry trace ID of this question (set by the chat route).
+    tokens: dict = field(default_factory=dict)
+    trace_id: str = ""
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -147,14 +154,22 @@ class Answerer:
                                   not_found=self.prompt.extras["not_found"])  # fmt: skip
 
     async def stream(
-        self, question: str, scope: AccessScope, history: list[dict[str, str]] | None = None
-    ) -> AsyncIterator[dict]:
+        self, question: str, scope: AccessScope, history: list[dict[str, str]] | None = None,
+        trace: QuestionTrace | None = None,
+    ) -> AsyncIterator[dict]:  # fmt: skip
+        """`trace` (Step 7, optional): every stage is recorded as a timed span in Langfuse."""
+        trace = trace or QuestionTrace()
         started = time.perf_counter()
-        r: RetrievalResult = await self.retriever.retrieve(question, scope, history)
+        r: RetrievalResult = await self.retriever.retrieve(question, scope, history, trace=trace)
         timings = {"retrieval": r.timings_ms.get("total", 0.0)}
+        for stage in RETRIEVAL_STAGES:  # per-stage times, for the metrics and the dashboard
+            if stage in r.timings_ms:
+                timings[stage] = r.timings_ms[stage]
         result = AnswerResult(question, r.standalone_question, "", refused=False,
                               passages_given=len(r.passages), prompt=self.prompt.tag,
                               cached_retrieval=r.cached, timings_ms=timings)  # fmt: skip
+        if getattr(r, "rewrite_usage", None):
+            result.tokens["rewrite"] = dict(r.rewrite_usage)
         yield {"type": "retrieval", "standalone_question": r.standalone_question,
                "rewritten": r.rewritten, "passages": len(r.passages)}  # fmt: skip
 
@@ -165,7 +180,7 @@ class Answerer:
             yield self._done(result, started, user=scope.username)
             return
 
-        passages = await self._safe_passages(r.passages, scope.username, result)
+        passages = await self._safe_passages(r.passages, scope.username, result, trace)
         if not passages:
             result.refused, result.reason, result.answer = True, "unsafe_passages", self.refusal
             for w in WORDS.findall(self.refusal):
@@ -181,12 +196,21 @@ class Answerer:
         )
         splitter = SentenceSplitter()
         raw, shown_any = "", False
+        messages = self.messages(r.standalone_question, passages)
+        usage: dict = {}
+        gen = trace.start("llm", as_type="generation", input=messages,
+                          model=self.settings.llm_model, version=self.prompt.tag,
+                          model_parameters={"temperature": self.settings.llm_temperature,
+                                            "max_tokens": self.settings.llm_max_tokens},
+                          metadata={"prompt_version": self.prompt.tag,
+                                    "passages": self._trace_passages(passages)})  # fmt: skip
         t_llm = time.perf_counter()
         first_token_ms = None
         try:
-            async for piece in self.llm.stream_chat(self.messages(r.standalone_question, passages)):
+            async for piece in self.llm.stream_chat(messages, usage=usage):
                 if first_token_ms is None:
                     first_token_ms = round((time.perf_counter() - t_llm) * 1000, 1)
+                    gen.update(completion_start_time=datetime.now(UTC))
                 raw += piece
                 for seg in splitter.feed(piece):
                     for w in words_of(checker.accept(seg), shown_any):
@@ -201,6 +225,8 @@ class Answerer:
                 yield {"type": "token", "text": w}
         except LLMError as exc:
             log.error("answer_llm_failed", user=scope.username, error=str(exc))
+            gen.update(level="ERROR", status_message=str(exc)[:500], output=mask_text(raw))
+            gen.end()
             note = self.prompt.extras["unavailable"]
             sep = "\n\n" if shown_any else ""
             for i, w in enumerate(WORDS.findall(note)):
@@ -213,11 +239,24 @@ class Answerer:
             return
         timings["llm_first_token"] = first_token_ms or 0.0
         timings["llm"] = round((time.perf_counter() - t_llm) * 1000, 1)
+        if usage:
+            result.tokens["answer"] = dict(usage)
+        gen.update(output=mask_text(raw), usage_details=usage_details(usage),
+                   metadata={"first_token_ms": timings["llm_first_token"]})  # fmt: skip
+        gen.end()
 
         result.raw_answer = raw
         result.removed = [{"text": c.text, "reason": c.reason} for c in checker.removed]
         if post is not None and post.redacted:
             result.guard["redacted"] = dict(post.redacted)
+        trace.record("citation_check", as_type="guardrail",
+                     input={"sentences": len(checker.shown) + len(checker.removed)},
+                     output={"kept": len(checker.shown), "cited": sorted(checker.cited),
+                             "removed": mask_text(result.removed),
+                             "redacted": result.guard.get("redacted", {}),
+                             "refused": checker.refused},
+                     metadata={"note": "checked sentence by sentence while the model wrote"},
+                     level="WARNING" if checker.removed else None)  # fmt: skip
         if checker.refused:
             result.refused, result.reason, result.answer = True, "no_supported_sentences", ""
             result.answer = self.refusal
@@ -228,15 +267,20 @@ class Answerer:
             result.sources = self._sources(checker, passages)
         yield self._done(result, started, user=scope.username)
 
-    async def _safe_passages(self, passages: list[Passage], user: str,
-                             result: AnswerResult) -> list[Passage]:  # fmt: skip
+    async def _safe_passages(self, passages: list[Passage], user: str, result: AnswerResult,
+                             trace: QuestionTrace | None = None) -> list[Passage]:  # fmt: skip
         """Drop passages with instructions hidden in them (they never reach the model)."""
         if self.passage_guard is None or not self.settings.guard_passage_injection:
             return passages
         t = time.perf_counter()
-        checks = await asyncio.to_thread(
-            lambda: [self.passage_guard.check_passage(passage_text(p)) for p in passages]
-        )
+        with (trace or QuestionTrace()).stage("passage_scan", as_type="guardrail",
+                                              input={"passages": len(passages)}) as st:  # fmt: skip
+            checks = await asyncio.to_thread(
+                lambda: [self.passage_guard.check_passage(passage_text(p)) for p in passages]
+            )
+            st.update(output={"dropped": [
+                {"source": p.payload.get("source"), "reason": c.reason}
+                for p, c in zip(passages, checks, strict=True) if not c.passed]})  # fmt: skip
         safe = [p for p, c in zip(passages, checks, strict=True) if c.passed]
         result.timings_ms["passage_scan"] = round((time.perf_counter() - t) * 1000, 1)
         dropped = [(p, c) for p, c in zip(passages, checks, strict=True) if not c.passed]
@@ -246,6 +290,15 @@ class Answerer:
                         "detail": c.detail} for p, c in dropped]  # fmt: skip
             log.warning("passage_injection_dropped", user=user, passages=details)
         return safe
+
+    def _trace_passages(self, passages: list[Passage]) -> list[dict]:
+        """The passages given to the model, as recorded in the trace ([S1]… with score)."""
+        n = self.settings.langfuse_passage_chars
+        return [{"id": f"S{i}", "source": p.payload.get("source"),
+                 "heading": p.payload.get("heading_text"), "page": p.payload.get("page"),
+                 "department": p.payload.get("department"),
+                 "rerank_score": round(p.rerank_score, 4),
+                 "text": passage_text(p)[:n]} for i, p in enumerate(passages, 1)]  # fmt: skip
 
     def _sources(self, checker: CitationFilter, passages: list[Passage]) -> list[Source]:
         return [make_source(n, passages[n - 1], self.settings) for n in sorted(checker.cited)]
@@ -259,10 +312,11 @@ class Answerer:
         return {"type": "done", "answer": result.to_dict()}
 
     async def answer(self, question: str, scope: AccessScope,
-                     history: list[dict[str, str]] | None = None) -> AnswerResult:  # fmt: skip
+                     history: list[dict[str, str]] | None = None,
+                     trace: QuestionTrace | None = None) -> AnswerResult:  # fmt: skip
         """The whole answer at once (same checks as streaming)."""
         final: dict | None = None
-        async for event in self.stream(question, scope, history):
+        async for event in self.stream(question, scope, history, trace=trace):
             if event["type"] == "done":
                 final = event["answer"]
         assert final is not None

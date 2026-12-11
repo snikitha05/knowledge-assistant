@@ -28,6 +28,12 @@ dependencies = [
     "bcrypt>=5.1.0",
     "pyjwt>=2.15.1",
     "slowapi>=0.1.10",
+    "langfuse>=4.15.6",
+    "prometheus-client>=0.26.0",
+    "opentelemetry-sdk<1.45",
+    "opentelemetry-instrumentation-fastapi>=0.65b0",
+    "opentelemetry-instrumentation-httpx>=0.65b0",
+    "opentelemetry-instrumentation-redis>=0.65b0",
 ]
 
 [dependency-groups]
@@ -77,6 +83,8 @@ filterwarnings = [
 [tool.ruff.lint.per-file-ignores]
 # The guardrail pattern lists are long regular expressions; splitting them hurts readability.
 "app/core/config.py" = ["E501"]
+# Panel descriptions and PromQL in the Grafana dashboard generator.
+"scripts/make_dashboards.py" = ["E501"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Form"]

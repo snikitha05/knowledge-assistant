@@ -433,7 +433,7 @@ def guarded_chat(app, monkeypatch):
     class Recorder:
         calls: list = []
 
-        async def stream(self, question, scope, history=None):
+        async def stream(self, question, scope, history=None, trace=None):
             self.calls.append(question)
             yield {"type": "retrieval", "standalone_question": question, "rewritten": False,
                    "passages": 0}  # fmt: skip

@@ -5,7 +5,7 @@ UV := uv
 LLM_MODEL ?= qwen3:8b
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up up-all down run worker ui test test-all test-worker lint format eval redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users create-user demo-retrieval ask demo-answers
+.PHONY: help setup up up-all down run worker ui test test-all test-worker lint format eval redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users create-user demo-retrieval ask demo-answers dashboards demo-monitoring logins metrics
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -79,6 +79,19 @@ ask: ## Ask one question, answer streamed with sources: make ask Q="..." USER=st
 
 demo-answers: ## Eight questions answered with citations (two the documents can't answer)
 	$(UV) run python scripts/demo_answers.py
+
+dashboards: ## Rewrite the Grafana dashboards + alert rules from scripts/make_dashboards.py, reload Grafana
+	$(UV) run python scripts/make_dashboards.py
+	@$(COMPOSE) restart grafana >/dev/null && echo "Grafana reloaded: http://localhost:3000"
+
+demo-monitoring: ## Ask 10 questions through the chat API (with feedback) so Langfuse and Grafana show data
+	$(UV) run python scripts/demo_monitoring.py
+
+logins: ## Write the Grafana / Langfuse / chat addresses and logins to data/logins.txt (private) and open it
+	@$(UV) run python scripts/write_logins.py
+
+metrics: ## Show the API's Prometheus numbers (ka_*)
+	@curl -s http://localhost:8000/metrics | grep '^ka_' | grep -v '_bucket'
 
 documents: ## Show every stored document and its status
 	$(UV) run python scripts/ingest_folder.py --list

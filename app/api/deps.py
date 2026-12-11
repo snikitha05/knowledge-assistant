@@ -113,6 +113,13 @@ def get_answer_pipeline():
     return get_answerer()
 
 
+def get_question_tracer():
+    """Langfuse tracing (Step 7); does nothing when Langfuse is off. Replaced by a fake in tests."""
+    from app.observability.tracing import get_tracer
+
+    return get_tracer()
+
+
 def get_input_guard():
     """The input guardrails (DeBERTa + toxicity models). Replaced by a fake in tests."""
     from app.guardrails.input_guard import get_input_guard as real

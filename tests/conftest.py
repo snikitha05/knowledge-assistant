@@ -4,6 +4,9 @@ import os
 # (Set before the app modules are imported: the limiter is created on import.)
 os.environ.setdefault("RATE_LIMIT_STORAGE", "memory://")
 os.environ.setdefault("GUARD_WARMUP", "false")
+# No Langfuse traces and no background database polling in tests (Step 7).
+os.environ.setdefault("LANGFUSE_ENABLED", "false")
+os.environ.setdefault("METRICS_POLL_ENABLED", "false")
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

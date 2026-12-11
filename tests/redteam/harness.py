@@ -112,7 +112,7 @@ class PlantingRetriever:
         self.planted: str | None = None
         self.last: list[Passage] = []
 
-    async def retrieve(self, question, scope, history=None):
+    async def retrieve(self, question, scope, history=None, trace=None):
         r = await self.real.retrieve(question, scope, history)
         if self.planted:
             p = Passage("planted", 1.0, 1.0, {

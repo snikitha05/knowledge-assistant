@@ -27,6 +27,14 @@ def strip_thinking(text: str) -> str:
     return _THINK.sub("", text).strip()
 
 
+def fill_usage(usage: dict | None, data: dict) -> None:
+    """Copy Ollama's token counts (`prompt_eval_count`, `eval_count`) into `usage`."""
+    if usage is None:
+        return
+    usage["prompt"] = int(data.get("prompt_eval_count") or 0)
+    usage["completion"] = int(data.get("eval_count") or 0)
+
+
 class OllamaClient:
     def __init__(
         self, settings: Settings | None = None, transport: httpx.AsyncBaseTransport | None = None
@@ -54,12 +62,14 @@ class OllamaClient:
                                  transport=self._transport)  # fmt: skip
 
     async def stream_chat(self, messages: list[dict[str, str]], *, model: str | None = None,
-                          temperature: float | None = None) -> AsyncIterator[str]:  # fmt: skip
+                          temperature: float | None = None,
+                          usage: dict | None = None) -> AsyncIterator[str]:  # fmt: skip
         """Yield the reply in the small pieces Ollama sends (about one word each).
 
         Retries only while nothing has been yielded yet: a reply cut off half-way raises
         `LLMError` instead of starting again (the caller has already shown part of it).
-        `<think>…</think>` text is never yielded.
+        `<think>…</think>` text is never yielded. If `usage` is given, it is filled with the
+        token counts Ollama reports at the end (`prompt`, `completion`).
         """
         s = self.settings
         body = self._body(messages, model, temperature, stream=True)
@@ -92,6 +102,7 @@ class OllamaClient:
                             started = True
                             yield piece
                         if data.get("done"):
+                            fill_usage(usage, data)
                             return
                 return
             except (httpx.HTTPError, ValueError, LLMError) as exc:
@@ -106,7 +117,7 @@ class OllamaClient:
         raise LLMError(f"Ollama stream failed: {last}")
 
     async def chat(self, messages: list[dict[str, str]], *, model: str | None = None,
-                   temperature: float | None = None) -> str:  # fmt: skip
+                   temperature: float | None = None, usage: dict | None = None) -> str:  # fmt: skip
         s = self.settings
         body = self._body(messages, model, temperature, stream=False)
         last: Exception | None = None
@@ -115,7 +126,9 @@ class OllamaClient:
                 async with self._client() as client:
                     resp = await client.post("/api/chat", json=body)
                     resp.raise_for_status()
-                    return strip_thinking(resp.json()["message"]["content"])
+                    data = resp.json()
+                    fill_usage(usage, data)
+                    return strip_thinking(data["message"]["content"])
             except (httpx.HTTPError, KeyError, ValueError) as exc:
                 last = exc
                 log.warning(

@@ -440,6 +440,56 @@ class Settings(BaseSettings):
     rate_limit_login_ip: str = "10/minute"
     rate_limit_storage: str = ""  # empty = Redis (redis_url); "memory://" in unit tests
 
+    # --- Monitoring (Step 7) ---
+    # Langfuse: one trace per question (each stage timed, passages, prompt version, tokens).
+    # Runs with `make up-all`; if it is off or unreachable, answers work exactly the same.
+    langfuse_enabled: bool = True
+    langfuse_host: str = "http://localhost:3001"
+    langfuse_public_key: str = ""  # from .env (created by `make setup`)
+    langfuse_secret_key: SecretStr = SecretStr("")
+    langfuse_flush_at: int = 50  # send spans in batches of this many …
+    langfuse_flush_interval_seconds: float = 2.0  # … or at least this often
+    langfuse_timeout_seconds: int = 5
+    langfuse_trace_name: str = "chat"
+    langfuse_feedback_score_name: str = "user_feedback"
+    langfuse_passage_chars: int = 1200  # passage text kept per passage in a trace
+    langfuse_init_project_id: str = "knowledge-assistant"  # from .env; used in trace links
+    # Web logins (from .env). Never printed: `make logins` writes them to `logins_file` only.
+    langfuse_admin_email: str = ""
+    langfuse_admin_password: SecretStr = SecretStr("")
+    grafana_admin_user: str = "admin"
+    grafana_admin_password: SecretStr = SecretStr("")
+    # OpenTelemetry: FastAPI, httpx (Ollama calls) and Redis are instrumented; every log line gets
+    # trace_id/span_id. Exporter: "none" (IDs in logs only; no collector runs locally),
+    # "console" (print spans), or "otlp" (send to otel_otlp_endpoint, e.g. a collector in Step 10).
+    otel_enabled: bool = True
+    otel_service_name: str = "knowledge-api"
+    otel_exporter: str = "none"
+    otel_otlp_endpoint: str = "http://localhost:4318/v1/traces"
+    otel_excluded_urls: str = "health,ready,metrics"  # not traced (polled every few seconds)
+    trace_id_header: str = "X-Trace-ID"
+    # Prometheus: /metrics (no login, like /health; ports are bound to 127.0.0.1).
+    metrics_enabled: bool = True
+    metrics_path: str = "/metrics"
+    metrics_prefix: str = "ka"
+    metrics_poll_enabled: bool = (
+        True  # read ingestion queue + document/job counts in the background
+    )
+    metrics_poll_seconds: float = 15.0
+    metrics_latency_buckets: list[float] = [0.05, 0.1, 0.25, 0.5, 1, 2, 3, 5, 8, 12, 20, 30, 60]
+    metrics_stage_buckets: list[float] = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2, 5, 10, 20]
+    # Grafana alert thresholds. They are copied into infra/grafana/provisioning/alerting/rules.yml;
+    # a unit test checks that the two agree (change both).
+    alert_error_rate: float = 0.05  # share of API requests answered with a 5xx, over 5 minutes
+    alert_p95_answer_seconds: float = 20.0  # p95 time to a whole answer, over 10 minutes
+    alert_queue_stuck_minutes: int = 15  # ingestion queue never empty for this long
+    alert_refusal_rate: float = 0.5  # share of questions refused, over 15 minutes …
+    alert_refusal_min_questions: int = 5  # … only once at least this many were asked
+    grafana_url: str = "http://localhost:3000"
+    logins_file: Path = Path(
+        "data/logins.txt"
+    )  # `make logins` (git-ignored; never printed in chat)
+
     # --- Prompts ---
     prompts_dir: Path = Path("prompts")
 

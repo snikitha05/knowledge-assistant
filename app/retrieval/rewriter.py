@@ -4,7 +4,7 @@ Skipped when there is no history. If the LLM fails or returns something unusable
 question is used. The rewrite only changes the search text: it never changes who may read what.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from app.core.config import Settings, get_settings
 from app.core.logging import get_logger
@@ -19,6 +19,7 @@ class Rewrite:
     question: str  # the standalone question used for search
     rewritten: bool
     note: str = ""
+    usage: dict = field(default_factory=dict)  # tokens when the model was asked (Step 7)
 
 
 def format_history(history: list[dict[str, str]], turns: int) -> str:
@@ -51,13 +52,16 @@ class QuestionRewriter:
         context = format_history(history or [], s.rewrite_history_turns)
         if not context:
             return Rewrite(question, rewritten=False, note="no history")
+        usage: dict = {}
         try:
-            out = await self.llm.chat(self.prompt.render(history=context, question=question))
+            out = await self.llm.chat(
+                self.prompt.render(history=context, question=question), usage=usage
+            )
         except Exception as exc:
             log.warning("rewrite_failed", error=f"{type(exc).__name__}: {exc}")
             return Rewrite(question, rewritten=False, note="rewrite failed")
         out = clean_rewrite(out)
         if not out or len(out) > s.rewrite_max_chars:
             log.warning("rewrite_unusable", length=len(out))
-            return Rewrite(question, rewritten=False, note="rewrite unusable")
-        return Rewrite(out, rewritten=out != question)
+            return Rewrite(question, rewritten=False, note="rewrite unusable", usage=usage)
+        return Rewrite(out, rewritten=out != question, usage=usage)

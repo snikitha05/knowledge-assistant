@@ -14,7 +14,8 @@ PLACEHOLDER = "CHANGE_ME"
 
 
 def fill(line: str) -> str:
-    if not line.lstrip().startswith("#") and line.endswith(f"={PLACEHOLDER}"):
+    """`KEY=CHANGE_ME` → random secret; a prefix is kept (`pk-lf-CHANGE_ME` → `pk-lf-<random>`)."""
+    if not line.lstrip().startswith("#") and "=" in line and line.endswith(PLACEHOLDER):
         return line[: -len(PLACEHOLDER)] + secrets.token_hex(32)
     return line
 

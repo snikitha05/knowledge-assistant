@@ -41,6 +41,11 @@ async def no_queue():
 
 @pytest.fixture
 def app():
+    return make_app()
+
+
+def make_app():
+    """The app with no database or queue (shared with test_observability.py)."""
     app = create_app()
     app.dependency_overrides[get_session] = no_session
     app.dependency_overrides[get_queue] = no_queue
@@ -178,7 +183,7 @@ class StubAnswerer:
     def __init__(self):
         self.calls = []
 
-    async def stream(self, question, scope, history=None):
+    async def stream(self, question, scope, history=None, trace=None):
         self.calls.append((question, scope.username, history))
         yield {"type": "retrieval", "standalone_question": question, "rewritten": False,
                "passages": 1}  # fmt: skip
@@ -195,7 +200,7 @@ class StubAnswerer:
 
 
 class BrokenAnswerer:
-    async def stream(self, question, scope, history=None):
+    async def stream(self, question, scope, history=None, trace=None):
         yield {"type": "retrieval", "standalone_question": question, "rewritten": False,
                "passages": 0}  # fmt: skip
         raise RuntimeError("qdrant down")
@@ -203,6 +208,11 @@ class BrokenAnswerer:
 
 @pytest.fixture
 def chat_api(app, monkeypatch):
+    return make_chat_api(app, monkeypatch)
+
+
+def make_chat_api(app, monkeypatch):
+    """Chat as staff_member with a stub answer pipeline; saved turns are kept in `saved`."""
     saved = {}
     conv_id, q_id, a_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
 

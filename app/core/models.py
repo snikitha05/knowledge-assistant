@@ -158,6 +158,8 @@ class Message(Base):
     reason: Mapped[str | None] = mapped_column(String(64))
     prompt: Mapped[str | None] = mapped_column(String(64))
     timings_ms: Mapped[dict | None] = mapped_column(JSONB)
+    # Langfuse / OpenTelemetry trace of the answer (Step 7): feedback becomes a score on it.
+    trace_id: Mapped[str | None] = mapped_column(String(64), index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

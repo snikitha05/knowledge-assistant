@@ -17,6 +17,7 @@ from app.core.db import get_session
 from app.core.models import Document, Feedback, Message, User
 from app.core.queue import get_queue
 from app.main import create_app
+from app.observability.tracing import Tracer
 from tests.conftest import TEST_JWT_SECRET
 
 pytestmark = pytest.mark.integration
@@ -26,7 +27,7 @@ class StubAnswerer:
     def __init__(self):
         self.histories = []
 
-    async def stream(self, question, scope, history=None):
+    async def stream(self, question, scope, history=None, trace=None):
         self.histories.append(history)
         yield {"type": "retrieval", "standalone_question": question, "rewritten": False,
                "passages": 1}  # fmt: skip
@@ -234,6 +235,32 @@ async def test_feedback_is_stored_and_updated(env):
             "/api/v1/feedback", headers=hr, json={"message_id": str(uuid.uuid4()), "rating": "up"}
         )
     ).status_code == 404
+
+
+async def test_answer_keeps_its_trace_and_feedback_becomes_a_score(env):
+    """Step 7: the trace ID is saved with the answer, and a thumbs down is sent to that trace."""
+    from tests.unit.test_observability import FakeLangfuse
+
+    api, _, sm = env
+    fake = FakeLangfuse()
+    api._transport.app.dependency_overrides[deps.get_question_tracer] = lambda: Tracer(
+        get_settings(), fake
+    )
+    hr = await login(api, "hr_manager", demo_password("hr_manager"))
+    answer = await ask(api, hr, "How long is parental leave?")
+    trace_id = fake.roots[0].trace_context["trace_id"]
+    assert answer["trace_id"] == trace_id and len(trace_id) == 32
+    async with sm() as s:
+        msg = await s.get(Message, uuid.UUID(answer["message_id"]))
+    assert msg.trace_id == trace_id
+
+    resp = await api.post("/api/v1/feedback", headers=hr,
+                          json={"message_id": answer["message_id"], "rating": "down",
+                                "comment": "Missing the pay details"})  # fmt: skip
+    assert resp.status_code == 200
+    assert fake.scores == [{"name": "user_feedback", "trace_id": trace_id, "value": 0.0,
+                            "data_type": "NUMERIC", "comment": "Missing the pay details",
+                            "score_id": f"{trace_id}-feedback"}]  # fmt: skip
 
 
 async def test_documents_visible_by_access_group(env):
