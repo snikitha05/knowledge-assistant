@@ -15,6 +15,12 @@ _SHARED_PROCESSORS = [
 ]
 
 
+def _mask_fields(logger, method, event_dict):
+    from app.guardrails.log_masking import mask_log_fields
+
+    return mask_log_fields(logger, method, event_dict)
+
+
 def configure_logging(level: str = "INFO", stream=None) -> None:
     """Route both structlog and standard-library logging (uvicorn etc.) to JSON on stdout."""
     formatter = structlog.stdlib.ProcessorFormatter(
@@ -40,7 +46,11 @@ def configure_logging(level: str = "INFO", stream=None) -> None:
     logging.getLogger("uvicorn.access").disabled = True
 
     structlog.configure(
-        processors=[*_SHARED_PROCESSORS, structlog.stdlib.ProcessorFormatter.wrap_for_formatter],
+        processors=[
+            *_SHARED_PROCESSORS,
+            _mask_fields,  # personal data / secrets in question, answer… fields (Step 6)
+            structlog.stdlib.ProcessorFormatter.wrap_for_formatter,
+        ],
         logger_factory=structlog.stdlib.LoggerFactory(),
         wrapper_class=structlog.stdlib.BoundLogger,
         cache_logger_on_first_use=False,

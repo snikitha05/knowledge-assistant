@@ -47,11 +47,24 @@ def _recognizers() -> dict[str, object]:
     }
 
 
+@lru_cache(maxsize=8)
+def _secret_patterns(patterns: tuple[str, ...]) -> list[re.Pattern]:
+    return [re.compile(p) for p in patterns]
+
+
 class PiiMasker:
-    def __init__(self, settings: Settings | None = None):
+    """`entities` defaults to the document list (`pii_entities`); questions use
+    `pii_input_entities` and answers `pii_output_entities`. "SECRET" masks keys, tokens and
+    written-out passwords (`secret_patterns`)."""
+
+    def __init__(self, settings: Settings | None = None, entities: list[str] | None = None,
+                 min_score: float | None = None):  # fmt: skip
         s = settings or get_settings()
-        self.entities = list(s.pii_entities)
-        self.min_score = s.pii_min_score
+        self.entities = list(entities if entities is not None else s.pii_entities)
+        self.min_score = s.pii_min_score if min_score is None else min_score
+        self.secret_patterns = _secret_patterns(tuple(s.secret_patterns))
+        self.phone_fallback = re.compile(s.phone_fallback_pattern)
+        self.phone_digits = (s.phone_fallback_min_digits, s.phone_fallback_max_digits)
         self.template = s.pii_mask_template
         self.personal_domains = {d.lower() for d in s.pii_personal_email_domains}
         self.context_window = s.pii_context_window_chars
@@ -77,6 +90,16 @@ class PiiMasker:
                     if m.group(1).lower() in self.personal_domains
                 ]
                 continue
+            if entity == "SECRET":
+                spans += [Span(m.start(), m.end(), entity, 1.0)
+                          for p in self.secret_patterns for m in p.finditer(text)
+                          if m.end() > m.start()]  # fmt: skip
+                continue
+            if entity == "PHONE_NUMBER":
+                for m in self.phone_fallback.finditer(text):
+                    digits = sum(ch.isdigit() for ch in m.group(0))
+                    if self.phone_digits[0] <= digits <= self.phone_digits[1]:
+                        spans.append(Span(m.start(), m.end(), entity, self.min_score))
             recognizer = recognizers.get(entity)
             if recognizer is None:
                 raise ValueError(f"Unknown PII entity in config: {entity}")

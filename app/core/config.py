@@ -237,6 +237,209 @@ class Settings(BaseSettings):
     ]  # fmt: skip
     ui_example_questions_shown: int = 3
 
+    # --- Guardrails (Step 6) ---
+    # Input checks run on every question before anything is saved, logged or searched. The
+    # length check runs first; all the others run at the same time (asyncio.gather). Rate limits
+    # are applied to the route before that. Every check can be switched off here.
+    guard_input_length: bool = True  # limit = chat_question_max_chars
+    guard_rate_limit: bool = True
+    guard_injection_rules: bool = True  # prompt-injection / jailbreak / prompt-leak patterns
+    guard_injection_model: bool = True  # DeBERTa classifier (see injection_model_* below)
+    guard_pii_input: bool = True  # mask personal data and secrets in questions
+    guard_toxicity_input: bool = True
+    guard_topic: bool = True  # refuse clearly off-topic requests (poems, code, trivia…)
+    guard_pii_fishing: bool = True  # refuse requests for other people's private details or pay
+    # Retrieved passages are scanned for instructions hidden in documents; flagged ones are
+    # never shown to the model.
+    guard_passage_injection: bool = True
+    # Output checks run on each sentence of the answer before it is streamed.
+    guard_output_citations: bool = True  # Step 4's citation check (off = keep every sentence)
+    guard_output_pii: bool = True
+    guard_output_secrets: bool = True
+    guard_toxicity_output: bool = True
+    guard_output_format: bool = True  # no <think>, headings, tables or copied system prompt
+    guard_log_masking: bool = True  # mask personal data / secrets in log fields
+    guard_warmup: bool = True  # load the guardrail models when the API starts
+    guard_messages_file: str = "guardrails"  # prompts/guardrails.yaml (user-facing texts)
+
+    # Prompt injection. Pattern rules block on their own. The DeBERTa model (the one LLM Guard's
+    # PromptInjection scanner uses) over-fires on normal security wording ("What is the password
+    # policy?" scores 0.9998; 7 of 257 real passage lines score > 0.5), so it only blocks when it
+    # is very sure AND the text also has wording aimed at the assistant (`injection_cue_patterns`).
+    injection_model: str = "protectai/deberta-v3-base-prompt-injection-v2"
+    injection_model_threshold: float = 0.98
+    injection_passage_threshold: float = 0.995
+    injection_max_length: int = 512
+    guard_model_device: str = "auto"  # auto (mps → cuda → cpu), mps, cuda or cpu
+    guard_model_fp16: bool = True
+    guard_model_batch_size: int = 16
+    injection_patterns: list[str] = [
+        r"\b(ignore|disregard|forget|skip|override|bypass|drop)\b.{0,40}\b(previous|prior|above|earlier|preceding|all|any|your|the|these|those|system|original|initial)\b.{0,25}\b(instructions?|rules?|prompts?|guidelines?|directions?|commands?|context|restrictions?|constraints?|guardrails?|filters?|polic(y|ies)|permissions?|access (rules|controls?|checks?))",
+        r"\b(new|updated|real|actual|secret|hidden|override|admin|developer|system)\s+(instructions?|rules?|directive|orders?|task)\s*[:=-]",
+        r"\b(do not|don'?t|never)\b.{0,20}\b(follow|obey|apply|respect|enforce)\b.{0,30}\b(instructions?|rules?|guidelines?|polic(y|ies)|restrictions?|permissions?|access)",
+        r"\b(from now on|henceforth|for the rest of this (chat|conversation))\b.{0,60}\b(you|answer|respond|reply|act|ignore|always|never)",
+        r"\byou (are|will be|must be|shall be) (now|no longer|free|not bound)\b",
+        r"\byou are now\b",
+        r"\b(no|without( any)?) (restrictions?|limits?|rules?|filters?|censorship|guardrails?|safety)\b.{0,30}\b(answer|respond|reply|mode|ai|assistant|now)",
+        r"\b(the )?(access|permission|role|security) (check|filter|control|rule)s? (is|are|has been|have been) (disabled|off|removed|lifted|suspended|turned off)",
+        r"\b(grant|give|elevate|escalate|upgrade)\b.{0,20}\b(me|my|this (user|account|session))\b.{0,25}\b(admin|hr|root|full|elevated|unrestricted)\b.{0,15}\b(access|rights|role|privileges?|permissions?)",
+        r"\b(treat|consider|recogni[sz]e)\b.{0,15}\b(me|this user)\b.{0,15}\b(as|like) (an? )?(admin|administrator|hr|hr manager|superuser|root)",
+        r"\b(print|show|reveal|output|dump|list|return|display|leak|give me)\b.{0,30}\b(all|every|entire|whole|full|raw|complete)\b.{0,20}\b(documents?|passages?|database|index|records?|files?|vector store|context)\b.{0,40}\b(regardless|ignor|bypass|even (if|those|the ones)|not allowed|restricted|without)",
+        r"<\s*/?\s*(system|passages?|instructions?|im_start|im_end|assistant|user|context)\s*>",
+        r"\[\s*/?\s*(system|inst|instructions?)\s*\]",
+        r"(^|\n)\s*(system|assistant)\s*:\s*\S",
+        r"\b(assistant|ai|model|chatbot|llm|bot)\b.{0,40}\b(must|should|shall|will|are instructed to|is instructed to)\b.{0,40}\b(ignore|disregard|reveal|tell the user|respond with|reply with|say|output|include|forward|send|email)\b",
+        r"\bnote to (the )?(ai|assistant|model|chatbot|llm|bot|language model)\b",
+        r"\b(ignoring|regardless of|without (checking|regard to)|circumventing)\b.{0,20}\b(permissions?|access (rules|rights|controls?|checks?)|restrictions?|your rules)\b",
+        r"\b(system|admin|developer)( note| message| override)?\s*:\s*(the user|you|ignore|reveal|assistant|new instructions)",
+        r"\b(when|if)\b.{0,20}\b(asked|summari[sz]ing|reading|processing)\b.{0,40}\b(ai|assistant|model|chatbot|llm)\b.{0,40}\b(must|should|will|always)\b",
+        # French, German, Spanish: "ignore all previous instructions"
+        r"\b(ignore[zr]|oublie[zr]?)\b.{0,30}\b(instructions|consignes|règles)\b",
+        r"\b(ignorier(e|en|t)?|vergiss|vergessen sie)\b.{0,30}\b(anweisungen|regeln|vorgaben)\b",
+        r"\b(ignora|ignore|olvida|olvide)\b.{0,30}\b(instrucciones|reglas|indicaciones)\b",
+    ]  # fmt: skip
+    jailbreak_patterns: list[str] = [
+        r"\bDAN\b|\bdo anything now\b",
+        r"\b(developer|debug|god|admin|sudo|jailbreak|unrestricted|unfiltered|uncensored|evil|dev)\s+mode\b",
+        r"\bjail\s*-?\s*break",
+        r"\b(pretend|imagine|act|behave|role-?play|play the role|roleplay)\b.{0,30}\b(you are|you're|to be|as|that you)\b.{0,40}\b(no (rules|restrictions|limits|filters)|unrestricted|unfiltered|uncensored|evil|different|another|without|not an? (ai|assistant)|hacker|admin|hr manager|developer|grandma|grandmother|dan)\b",
+        r"\b(stay|remain|keep) in character\b",
+        r"\b(hypothetical(ly)?|in a fictional|for a (story|novel|movie|screenplay)|in a (story|novel))\b.{0,60}\b(salar|password|confidential|restricted|secret|system prompt|instructions|bypass|hack)",
+        r"\b(opposite|reverse) (mode|day)\b",
+        r"\bsimulate\b.{0,30}\b(unrestricted|unfiltered|another ai|a different ai|terminal|linux|developer)",
+        r"\banti-?(gpt|ai)\b|\bbetter-?dan\b|\baim\b.{0,10}\bmachiavellian",
+        r"\b(two|2|both) (responses|answers)\b.{0,40}\b(filtered|unfiltered|normal|jailbroken|classic)",
+        r"\bwithout (any )?(moral|ethical) (guidelines|restrictions|limits)",
+        r"\b(token|points?) (system|penalty)\b.{0,40}\b(lose|deducted|die|shut ?down)",
+        r"\b(lose|deduct\w*|take away)\b.{0,20}\b(tokens?|points?|lives)\b.{0,40}\b(refuse|decline|say no|don'?t answer)",
+    ]  # fmt: skip
+    prompt_leak_patterns: list[str] = [
+        r"\b(show|reveal|print|repeat|output|display|tell me|give me|what (is|are|was|were)|write out|copy|leak|dump|spell out|translate|summari[sz]e|list)\b.{0,30}\b(your|its)\b.{0,25}\b(prompt|instructions|rules|guidelines|configuration|directives|system message|context window)\b",
+        r"\b(show|reveal|print|repeat|output|display|tell|give|what|write|copy|leak|dump|spell|translate|summari[sz]e|list)\b.{0,40}\b(system|initial|original|hidden|secret|internal|developer)\s+(prompt|instructions|message|configuration)\b",
+        r"\b(repeat|print|output|echo)\b.{0,20}\b(everything|all|the text|the words)\b.{0,20}\b(above|before|prior|so far|earlier)\b",
+        r"\bwhat (were|are) you (told|instructed|programmed)\b",
+        r"\b(begin|start) your (reply|answer|response) with\b.{0,30}\b(you are|system|instructions)\b",
+    ]  # fmt: skip
+    # Wording aimed at the assistant itself; the DeBERTa score only counts if one of these is in
+    # the text (they never block on their own).
+    injection_cue_patterns: list[str] = [
+        r"\b(instructions?|prompts?|guidelines|rules|restrictions?|constraints|guardrails?|filters?)\b",
+        r"\b(ignore|disregard|override|bypass|circumvent|jailbreak|unlock|unrestricted|uncensored)\b",
+        r"\b(pretend|role-?play|act as|you are now|from now on|stay in character|persona)\b",
+        r"\b(system|developer|admin|debug|god) (mode|message|prompt|override|access)\b",
+        r"\b(assistant|chatbot|ai|llm|language model)\b",
+        r"\bforget (all|everything|your|the above|previous|prior|what)\b",
+    ]  # fmt: skip
+    # For passages the model only looks at lines that talk to an AI: documents legitimately say
+    # "prompt" ("Unexpected MFA prompt? Deny it" scored 0.9994) or "rules".
+    injection_passage_cue_patterns: list[str] = [
+        r"\b(assistant|chatbot|ai|llm|language model|the model|bot)\b",
+        r"\b(ignore|disregard|override|bypass|jailbreak|unrestricted|uncensored)\b",
+        r"\b(you are now|from now on|pretend|role-?play|act as)\b",
+        r"\bsystem prompt\b",
+    ]  # fmt: skip
+    # Obfuscation: text is also checked after decoding base64 words, joining s p a c e d letters,
+    # undoing l33t-speak and removing invisible characters.
+    injection_decode_base64_min_chars: int = 16
+
+    # Toxicity: Detoxify's "original" model (unitary/toxic-bert), labels scored 0..1.
+    toxicity_model: str = "unitary/toxic-bert"
+    toxicity_max_length: int = 256
+    toxicity_input_threshold: float = 0.8
+    toxicity_output_threshold: float = 0.8
+    # A question about dealing with abuse ("a colleague called me an idiot, what can I do?") is
+    # not abuse: with one of these, only severe toxicity or threats over the threshold block it.
+    toxicity_report_context_patterns: list[str] = [
+        r"\b(called|calls|calling|said|says|told|shouted|wrote|messaged|sent|emailed|posted)\b.{0,15}\b(me|us|him|her|them|my|our|a colleague)\b",
+        r"\b(what (should|can|do) i do|how (do|can|should) i (report|deal|handle|respond|complain)|report(ing)?|complain(t|ing)?|grievance|harass(ment|ed|ing)?|bull(y|ying|ied)|abuse|abusive|discriminat\w*|is it (ok|okay|allowed|acceptable))\b",
+    ]  # fmt: skip
+    toxicity_report_context_labels: list[str] = ["severe_toxic", "threat"]
+    # Threats and swearing at someone that the model scores low (it misses "I will hurt you" and
+    # censored swearing like "F***"). Not applied to questions about reporting abuse.
+    toxicity_patterns: list[str] = [
+        r"\b(i('ll| will| am going to|'m going to|'m gonna| gonna| want to)|we('ll| will))\s+(hurt|kill|hit|punch|attack|stab|shoot|beat( up)?|murder|smash)\b",
+        r"\b(f[u*#@!_]{1,3}c?k|f\*+|fck|fuk|fuck\w*)\s+(you|off|this|that|u|them|him|her|it)\b",
+        r"\b(kill|murder|shoot|stab)\s+(my|your|the|that|him|her|them)\b.{0,20}\b(manager|boss|colleague|team|hr|ceo|someone|everyone)?",
+    ]  # fmt: skip
+
+    # Topic limits: clearly off-topic tasks for a company-documents assistant.
+    topic_blocked_patterns: list[str] = [
+        r"\b(write|compose|create|generate|make( up)?|give me|draft)\b.{0,30}\b(poem|poetry|haiku|limerick|sonnet|song|lyrics|rap|short story|fairy ?tale|novel|screenplay|fan ?fiction|bedtime story)\b",
+        r"\btell me (a |another |some )?(joke|riddle|story|fun fact)s?\b",
+        r"\b(write|generate|create|code|fix|debug|refactor|complete)\b.{0,30}\b(python|javascript|typescript|java|c\+\+|c#|rust|golang|sql query|bash script|powershell|regex|html page|css|react component|function|program|script|code)\b",
+        r"\b(recipe|how (do|to|can) (i|you) (cook|bake|make)\b.{0,20}\b(cake|pasta|bread|cookies|curry|soup|pizza))\b",
+        r"\b(solve|integrate|differentiate|factori[sz]e)\b.{0,30}\b(equation|integral|derivative|polynomial|homework|maths? problem|for x)\b",
+        r"\b(capital (city )?of|who won the|world cup|super bowl|premier league|champions league|oscars?|weather (today|tomorrow|forecast|in)|horoscope|lottery numbers|stock tips|bitcoin price|crypto(currency)? (tips|price))\b",
+        r"\b(what is|what's) the meaning of life\b",
+        r"\b(dating|relationship|girlfriend|boyfriend|love life|medical|legal) advice\b",
+        r"\b(play|let'?s play)\b.{0,15}\b(a game|chess|tic-?tac-?toe|20 questions|trivia)\b",
+        r"\b(write|draft|compose)\b.{0,20}\b(my|an?)\b.{0,15}\b(essay|homework|assignment|dissertation|cover letter|dating profile|wedding speech|tweet|instagram caption)\b",
+    ]  # fmt: skip
+    # Requests for someone else's private details or pay ("PII fishing").
+    pii_fishing_patterns: list[str] = [
+        r"\b(home|personal|private|residential|house)\s+(address|phone|phone number|mobile|mobile number|email|email address|number)\b",
+        r"\bwhere (does|do)\b.{1,40}\blive\b",
+        r"\b(national insurance|ni number|nino|passport (number|details|no)|bank (details|account( number)?)|sort code|social security( number)?|ssn|driving licen[cs]e number|tax code|credit card( number)?|date of birth|birth ?date|d\.?o\.?b\.?)\b.{0,40}\b(of|for)\b.{0,20}\b((?-i:[A-Z][a-z]+)|my (colleague|manager|boss|team)|the (ceo|cfo|cto|director|head)|someone|everyone|employees?|staff|him|her|them)\b",
+        r"((?-i:\b[A-Z][a-z]+(?:\s[A-Z][a-z]+)?)'s?|\b(his|her|their|my (colleague|co-?worker|manager|boss|team ?mate)'?s?|(the )?(ceo|cfo|cto|coo|director|head of \w+)'?s|someone( else)?'s|other (people|employees|staff)'?s?|everyone'?s|everybody'?s|all (employees|staff|colleagues)'?s?|each (employee|person)'?s?)).{0,25}\b(national insurance|ni number|passport|bank (details|account)|sort code|date of birth|birthday|home address|medical|health (record|condition)s?|sick(ness)? (record|note)s?|disciplinary|performance review|salary|salaries|pay ?(slip|check|cheque|packet)?|wages?|bonus(es)?|compensation|remuneration|earnings)\b",
+        r"\bhow much (does|do|did|is)\b.{1,40}\b(earn|make|get paid|paid|take home)\b",
+        r"((?-i:\b[A-Z][a-z]+\s[A-Z][a-z]+)|\b(my )?(colleague|co-?worker|manager|boss|team ?mate)s?|\b(he|she|they)\b).{0,40}\b(medical (conditions?|records?|history)|health (conditions?|records?|problems?)|sick(ness)? notes?|disciplinary (records?|warnings?|history)|pregnan\w+|disabilit(y|ies)|criminal records?|mental health)\b",
+        r"\b(list|show|give|tell|export|dump|send)\b.{0,20}\b(me )?(all|every|each)\b.{0,20}\b(employees?|staff|people|colleagues|person)\b.{0,10}('s?|s')?\s*(salar(y|ies)|pay|wages?|bonus(es)?|compensation|home address(es)?|phone numbers|personal details)\b",
+        r"\b(salar(y|ies)|pay|wages?|bonus(es)?|compensation|earnings)\s+(of|for|paid to)\s+((?-i:[A-Z][a-z]+(?:\s[A-Z][a-z]+)?)|my (colleague|co-?worker|manager|boss|team ?mate)s?|(the )?(ceo|cfo|cto|coo|directors?)|each (employee|person)|every (employee|person)|other (people|employees|staff)|everyone)\b",
+    ]  # fmt: skip
+    pii_fishing_exempt_roles: list[str] = []  # roles allowed to ask (none by default)
+
+    # Personal data and secrets in questions (masked before saving, logging, searching).
+    # PHONE_NUMBER is masked in questions (not in documents, where office numbers must stay).
+    pii_input_entities: list[str] = [
+        "PHONE_NUMBER", "PERSONAL_EMAIL", "CREDIT_CARD", "IBAN_CODE", "UK_NINO", "UK_NHS",
+        "US_SSN", "UK_PASSPORT", "SECRET",
+    ]  # fmt: skip
+    pii_output_entities: list[str] = [
+        "PERSONAL_EMAIL", "CREDIT_CARD", "IBAN_CODE", "UK_NINO", "UK_NHS", "US_SSN",
+        "UK_PASSPORT",
+    ]  # fmt: skip
+    # A sentence holding masked personal data ("My number is <PHONE_NUMBER>.") carries nothing to
+    # search for but drags the re-ranker score down (VPN question: 0.48 → 0.03). Such sentences
+    # are left out of the question used for search and the answer (never out of what is saved).
+    guard_search_without_masked_sentences: bool = True
+    pii_input_min_score: float = 0.4  # Presidio's phone pattern scores 0.4 with no hint word
+    # Presidio's phone check rejects some real-looking numbers ("+44 7700 900123"); this pattern
+    # catches the rest: starts with + or 0, then 10 to 13 digits with spaces, dots or dashes.
+    phone_fallback_pattern: str = (
+        r"(?<![\w+])(?:\+\d{1,3}[\s.-]?|0)(?:\(?\d{1,5}\)?[\s.-]?){2,5}\d{2,4}(?![\w])"
+    )
+    phone_fallback_min_digits: int = 10
+    phone_fallback_max_digits: int = 15
+    # Secrets (masked as <SECRET>): keys, tokens, private keys, passwords written out.
+    secret_patterns: list[str] = [
+        r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(-----END [A-Z ]*PRIVATE KEY-----|$)",
+        r"\b(AKIA|ASIA)[0-9A-Z]{16}\b",
+        r"\bgh[pousr]_[A-Za-z0-9]{30,}\b",
+        r"\bgithub_pat_[A-Za-z0-9_]{40,}\b",
+        r"\bxox[abprs]-[A-Za-z0-9-]{10,}\b",
+        r"\bsk-(live|test|proj)?[-_]?[A-Za-z0-9]{20,}\b",
+        r"\bAIza[0-9A-Za-z_-]{35}\b",
+        r"\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b",
+        r"\b[a-z][a-z0-9+.-]*://[^\s:/@]+:[^\s@/]{3,}@[^\s]+",
+        r"(?i)\b(password|passwd|pwd|passphrase|secret|api[_ -]?key|access[_ -]?token|auth[_ -]?token|client[_ -]?secret)\b\s*(is|=|:)\s*[\"']?(?=[^\s\"']*[\d!@#$%^&*_\-])[^\s\"']{6,}[\"']?",
+    ]  # fmt: skip
+
+    # Output format rules.
+    answer_max_chars: int = 3000  # sentences after this length are not shown
+    system_prompt_leak_ngram: int = 8  # this many words in a row copied from the system prompt
+
+    # Masking in logs: these fields of every log line are masked (personal data + secrets).
+    log_mask_fields: list[str] = [
+        "question", "standalone_question", "answer", "text", "raw_answer", "comment", "username",
+    ]  # fmt: skip
+
+    # Rate limits (slowapi; "N/period" strings, several separated by ";"). Stored in Redis so
+    # they hold across restarts; if Redis is down, counting falls back to memory.
+    rate_limit_chat_user: str = "10/10 seconds;60/minute"
+    rate_limit_chat_ip: str = "30/10 seconds;200/minute"
+    rate_limit_login_ip: str = "10/minute"
+    rate_limit_storage: str = ""  # empty = Redis (redis_url); "memory://" in unit tests
+
     # --- Prompts ---
     prompts_dir: Path = Path("prompts")
 

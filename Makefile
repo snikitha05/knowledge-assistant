@@ -112,8 +112,8 @@ sample-docs: ## Rebuild the fictional Northwind documents in sample_docs/
 eval: ## Run evaluation and quality gate (Step 8)
 	@echo "Evaluation is built in Step 8."
 
-redteam: ## Run red-team attacks (Step 6)
-	@echo "Red-team tests are built in Step 6."
+redteam: ## Run every attack in eval/redteam.jsonl (and the normal questions) and print the scorecard
+	$(UV) run pytest tests/redteam -m redteam -q -s -p no:cacheprovider
 
 logs: ## Follow logs of the Docker services
 	$(COMPOSE) logs -f --tail=100

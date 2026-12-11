@@ -1,0 +1,1221 @@
+[
+ {
+  "doc_id": "f857423c-c151-45da-baa6-20db4ec3cc15",
+  "source": "benefits_overview_2026.pdf",
+  "title": "Northwind Demo Ltd: Benefits Overview 2026",
+  "department": "HR",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Benefits Overview 2026 > Health insurance",
+  "heading_path": [
+   "Northwind Demo Ltd: Benefits Overview 2026",
+   "Health insurance"
+  ],
+  "page": 1,
+  "kind": "table",
+  "text": "All permanent employees can join the private health plan from their first day. Choose one of three tiers. The company pays the full cost of the Core tier.\n\n| Tier | Who is covered | Employee cost per month | Dental | Optical |\n|---|---|---|---|---|\n| Core | Employee only | £0 | No | Eye test only |\n| Plus | Employee and partner | £22 | Yes | Yes, up to £150 per year |\n| Family | Employee, partner and children | £48 | Yes | Yes, up to £150 per year |"
+ },
+ {
+  "doc_id": "f857423c-c151-45da-baa6-20db4ec3cc15",
+  "source": "benefits_overview_2026.pdf",
+  "title": "Northwind Demo Ltd: Benefits Overview 2026",
+  "department": "HR",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Benefits Overview 2026",
+  "heading_path": [
+   "Northwind Demo Ltd: Benefits Overview 2026"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "Department: HR | Reference: HR-BEN-2026 | Fictional document for testing only"
+ },
+ {
+  "doc_id": "f857423c-c151-45da-baa6-20db4ec3cc15",
+  "source": "benefits_overview_2026.pdf",
+  "title": "Northwind Demo Ltd: Benefits Overview 2026",
+  "department": "HR",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Benefits Overview 2026 > Pension",
+  "heading_path": [
+   "Northwind Demo Ltd: Benefits Overview 2026",
+   "Pension"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "Employees are enrolled automatically. The minimum employee contribution is 3% of salary. The company matches your contribution up to 5% of salary. For example, if you pay 4% the company pays 4%; if you pay 7% the company pays 5%."
+ },
+ {
+  "doc_id": "f857423c-c151-45da-baa6-20db4ec3cc15",
+  "source": "benefits_overview_2026.pdf",
+  "title": "Northwind Demo Ltd: Benefits Overview 2026",
+  "department": "HR",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Benefits Overview 2026 > Health insurance",
+  "heading_path": [
+   "Northwind Demo Ltd: Benefits Overview 2026",
+   "Health insurance"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "You can change tier once a year in November, or within 30 days of a life event (marriage, birth, adoption)."
+ },
+ {
+  "doc_id": "f857423c-c151-45da-baa6-20db4ec3cc15",
+  "source": "benefits_overview_2026.pdf",
+  "title": "Northwind Demo Ltd: Benefits Overview 2026",
+  "department": "HR",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Benefits Overview 2026 > Other benefits",
+  "heading_path": [
+   "Northwind Demo Ltd: Benefits Overview 2026",
+   "Other benefits"
+  ],
+  "page": 1,
+  "kind": "table",
+  "text": "| Benefit | Value | How to claim |\n|---|---|---|\n| Life assurance | 4 times annual salary | Automatic |\n| Wellbeing allowance | £300 per year (gym, classes, apps) | Expense claim in SpendWise |\n| Cycle to work | Bike and kit up to £1,500, paid from salary over 12 months | Apply in PeopleHub |\n| Eye test for screen users | Up to £25 per test, every 2 years | Expense claim in SpendWise |\n| Employee Assistance Programme | Free, confidential 24/7 helpline and 6 counselling sessions per year | Call 0800 555 0123 |\n| Learning budget | £1,000 per employee per year | Agree with your manager |"
+ },
+ {
+  "doc_id": "8ebae763-57b7-4020-9a63-441038976158",
+  "source": "company_holidays_2027.xlsx",
+  "title": "company holidays 2027",
+  "department": "General",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "company holidays 2027 > Company closure days",
+  "heading_path": [
+   "company holidays 2027",
+   "Company closure days"
+  ],
+  "page": null,
+  "kind": "table",
+  "text": "Company closure days\n\n| Date | Day | Applies to | Notes |\n|---|---|---|---|\n| 2027-12-29 | Wednesday | All offices | Company closure: extra paid day, not annual leave |\n| 2027-12-30 | Thursday | All offices | Company closure: extra paid day, not annual leave |\n| 2027-12-31 | Friday | All offices | Company closure: extra paid day, not annual leave |"
+ },
+ {
+  "doc_id": "8ebae763-57b7-4020-9a63-441038976158",
+  "source": "company_holidays_2027.xlsx",
+  "title": "company holidays 2027",
+  "department": "General",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "company holidays 2027 > Public holidays 2027",
+  "heading_path": [
+   "company holidays 2027",
+   "Public holidays 2027"
+  ],
+  "page": null,
+  "kind": "table",
+  "text": "Public holidays 2027\n\n| Date | Day | Holiday | London & Manchester (UK) | Dublin (IE) | Berlin (DE) |\n|---|---|---|---|---|---|\n| 2027-01-01 | Friday | New Year's Day | Yes | Yes | Yes |\n| 2027-02-01 | Monday | St Brigid's Day | No | Yes | No |\n| 2027-03-08 | Monday | International Women's Day | No | No | Yes |\n| 2027-03-17 | Wednesday | St Patrick's Day | No | Yes | No |\n| 2027-03-26 | Friday | Good Friday | Yes | No | Yes |\n| 2027-03-29 | Monday | Easter Monday | Yes | Yes | Yes |\n| 2027-05-03 | Monday | Early May bank holiday / May Day | Yes | Yes | No |\n| 2027-05-06 | Thursday | Ascension Day | No | No | Yes |\n| 2027-05-17 | Monday | Whit Monday | No | No | Yes |\n| 2027-05-31 | Monday | Spring bank holiday | Yes | No | No |\n| 2027-06-07 | Monday | June bank holiday | No | Yes | No |\n| 2027-08-02 | Monday | August bank holiday | No | Yes | No |\n| 2027-08-30 | Monday | Summer bank holiday | Yes | No | No |\n| 2027-10-25 | Monday | October bank holiday | No | Yes | No |\n| 2027-12-27 | Monday | Christmas Day (substitute day) | Yes | Yes | No |\n| 2027-12-28 | Tuesday | Boxing Day / St Stephen's Day (substitute day) | Yes | Yes | No |"
+ },
+ {
+  "doc_id": "065ac730-5069-4624-b2c7-90e4ffbec47f",
+  "source": "employee_handbook.html",
+  "title": "Employee Handbook",
+  "department": "General",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Employee Handbook > 4. Code of conduct > 4.3 Speaking up",
+  "heading_path": [
+   "Employee Handbook",
+   "4. Code of conduct",
+   "4.3 Speaking up"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "Concerns about wrongdoing can be raised confidentially at speakup@northwind-demo.example."
+ },
+ {
+  "doc_id": "065ac730-5069-4624-b2c7-90e4ffbec47f",
+  "source": "employee_handbook.html",
+  "title": "Employee Handbook",
+  "department": "General",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Employee Handbook",
+  "heading_path": [
+   "Employee Handbook"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "Department: General. Version 5, updated 1 September 2026. Fictional document for testing only.\n\nWelcome | Working hours | Hybrid working | Conduct | Pay | Probation and notice"
+ },
+ {
+  "doc_id": "065ac730-5069-4624-b2c7-90e4ffbec47f",
+  "source": "employee_handbook.html",
+  "title": "Employee Handbook",
+  "department": "General",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Employee Handbook > 3. Hybrid working",
+  "heading_path": [
+   "Employee Handbook",
+   "3. Hybrid working"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "Employees spend at least two days per week in the office. Tuesday and Thursday are anchor days when everyone in a team is in the office. Other days may be worked from home with your manager's agreement.\n\nWorking from another country is allowed for up to 20 working days per year with HR approval. Outside the office, use the NorthConnect VPN (see the Remote Access Guide)."
+ },
+ {
+  "doc_id": "065ac730-5069-4624-b2c7-90e4ffbec47f",
+  "source": "employee_handbook.html",
+  "title": "Employee Handbook",
+  "department": "General",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Employee Handbook > 1. Welcome to Northwind",
+  "heading_path": [
+   "Employee Handbook",
+   "1. Welcome to Northwind"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "Northwind Demo Ltd builds planning software for logistics companies. We have about 400 employees in four offices: London (head office), Manchester, Dublin and Berlin. Our Chief Executive is Eleanor Marsh.\n\nOur values are Be clear, Be kind and Own the outcome."
+ },
+ {
+  "doc_id": "065ac730-5069-4624-b2c7-90e4ffbec47f",
+  "source": "employee_handbook.html",
+  "title": "Employee Handbook",
+  "department": "General",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Employee Handbook > 5. Pay and benefits",
+  "heading_path": [
+   "Employee Handbook",
+   "5. Pay and benefits"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "Salaries are paid monthly on the last working day of the month. Pay is reviewed every year in April. Annual leave is 25 days plus public holidays; details are in the Leave Policy. Health insurance, pension and other benefits are in the Benefits Overview. Travel costs are covered by the Travel and Expenses Policy."
+ },
+ {
+  "doc_id": "065ac730-5069-4624-b2c7-90e4ffbec47f",
+  "source": "employee_handbook.html",
+  "title": "Employee Handbook",
+  "department": "General",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Employee Handbook > 4. Code of conduct > 4.1 Dress code",
+  "heading_path": [
+   "Employee Handbook",
+   "4. Code of conduct",
+   "4.1 Dress code"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "Smart casual. Dress for your day: if you are meeting clients, dress as they would."
+ },
+ {
+  "doc_id": "065ac730-5069-4624-b2c7-90e4ffbec47f",
+  "source": "employee_handbook.html",
+  "title": "Employee Handbook",
+  "department": "General",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Employee Handbook > 2. Working hours",
+  "heading_path": [
+   "Employee Handbook",
+   "2. Working hours"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "The standard working week is 37.5 hours, Monday to Friday. Normal office hours are 09:00 to 17:30 with an unpaid lunch break of one hour."
+ },
+ {
+  "doc_id": "065ac730-5069-4624-b2c7-90e4ffbec47f",
+  "source": "employee_handbook.html",
+  "title": "Employee Handbook",
+  "department": "General",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Employee Handbook > 4. Code of conduct > 4.2 Gifts and hospitality",
+  "heading_path": [
+   "Employee Handbook",
+   "4. Code of conduct",
+   "4.2 Gifts and hospitality"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "You may accept gifts worth up to £50. Any gift or hospitality over £50 must be declared to your manager and recorded in the gifts register."
+ },
+ {
+  "doc_id": "065ac730-5069-4624-b2c7-90e4ffbec47f",
+  "source": "employee_handbook.html",
+  "title": "Employee Handbook",
+  "department": "General",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Employee Handbook > 2. Working hours > 2.1 Flexible hours",
+  "heading_path": [
+   "Employee Handbook",
+   "2. Working hours",
+   "2.1 Flexible hours"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "You may start between 07:30 and 10:00 and finish between 16:00 and 19:00, as long as you are available during the core hours of 10:00 to 16:00."
+ },
+ {
+  "doc_id": "065ac730-5069-4624-b2c7-90e4ffbec47f",
+  "source": "employee_handbook.html",
+  "title": "Employee Handbook",
+  "department": "General",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Employee Handbook > 6. Probation and notice periods",
+  "heading_path": [
+   "Employee Handbook",
+   "6. Probation and notice periods"
+  ],
+  "page": null,
+  "kind": "table",
+  "text": "| Situation | Notice period |\n|---|---|\n| During probation (first 6 months) | 1 month |\n| After probation | 3 months |\n| Directors | 6 months |"
+ },
+ {
+  "doc_id": "95d5f1f3-d9fb-494e-888f-8dc66a81c768",
+  "source": "hr_leave_policy.pdf",
+  "title": "Northwind Demo Ltd: Leave Policy",
+  "department": "HR",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Leave Policy > 6. How to request leave",
+  "heading_path": [
+   "Northwind Demo Ltd: Leave Policy",
+   "6. How to request leave"
+  ],
+  "page": 2,
+  "kind": "text",
+  "text": "- Request all leave in PeopleHub, the HR portal.\n\n- Give at least 2 weeks' notice for annual leave of more than 3 days.\n\n- Your manager approves or declines within 5 working days.\n\n- No more than 10 consecutive working days without Head of Department approval.\n\nQuestions: contact HR at hr@northwind-demo.example or extension 2100."
+ },
+ {
+  "doc_id": "95d5f1f3-d9fb-494e-888f-8dc66a81c768",
+  "source": "hr_leave_policy.pdf",
+  "title": "Northwind Demo Ltd: Leave Policy",
+  "department": "HR",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Leave Policy",
+  "heading_path": [
+   "Northwind Demo Ltd: Leave Policy"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "Department: HR | Reference: HR-LV-001 v3.2, effective 1 January 2026 | Fictional document for testing only"
+ },
+ {
+  "doc_id": "95d5f1f3-d9fb-494e-888f-8dc66a81c768",
+  "source": "hr_leave_policy.pdf",
+  "title": "Northwind Demo Ltd: Leave Policy",
+  "department": "HR",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Leave Policy > 5. Parental leave",
+  "heading_path": [
+   "Northwind Demo Ltd: Leave Policy",
+   "5. Parental leave"
+  ],
+  "page": 2,
+  "kind": "text",
+  "text": "Primary carers receive 16 weeks at full pay and secondary carers 4 weeks at full pay, regardless of gender or how the family was formed (birth, adoption or surrogacy). Employees need 26 weeks of service by the 15th week before the due date to qualify for the enhanced pay. Tell HR at least 15 weeks before the expected week of childbirth or placement."
+ },
+ {
+  "doc_id": "95d5f1f3-d9fb-494e-888f-8dc66a81c768",
+  "source": "hr_leave_policy.pdf",
+  "title": "Northwind Demo Ltd: Leave Policy",
+  "department": "HR",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Leave Policy > 4. Sick leave",
+  "heading_path": [
+   "Northwind Demo Ltd: Leave Policy",
+   "4. Sick leave"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "Tell your manager before 10:00 on the first day of absence. You can self-certify for up to 3 consecutive days. From the 4th day of absence you must provide a doctor's note (fit note). A return-to-work conversation takes place after every absence."
+ },
+ {
+  "doc_id": "95d5f1f3-d9fb-494e-888f-8dc66a81c768",
+  "source": "hr_leave_policy.pdf",
+  "title": "Northwind Demo Ltd: Leave Policy",
+  "department": "HR",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Leave Policy > 3. Annual leave > 3.2 Company closure days",
+  "heading_path": [
+   "Northwind Demo Ltd: Leave Policy",
+   "3. Annual leave",
+   "3.2 Company closure days"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "The company closes between Christmas and New Year. These closure days are extra paid days and are not deducted from your annual leave. See the Company Holidays calendar for the exact dates."
+ },
+ {
+  "doc_id": "95d5f1f3-d9fb-494e-888f-8dc66a81c768",
+  "source": "hr_leave_policy.pdf",
+  "title": "Northwind Demo Ltd: Leave Policy",
+  "department": "HR",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Leave Policy > 1. Purpose and scope",
+  "heading_path": [
+   "Northwind Demo Ltd: Leave Policy",
+   "1. Purpose and scope"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "This policy explains the types of leave available to employees of Northwind Demo Ltd in all offices (London, Manchester, Dublin and Berlin). Part-time employees receive leave pro rata to their contracted hours. Where local law gives more generous rights, local law applies."
+ },
+ {
+  "doc_id": "95d5f1f3-d9fb-494e-888f-8dc66a81c768",
+  "source": "hr_leave_policy.pdf",
+  "title": "Northwind Demo Ltd: Leave Policy",
+  "department": "HR",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Leave Policy > 3. Annual leave > 3.1 Carrying over unused leave",
+  "heading_path": [
+   "Northwind Demo Ltd: Leave Policy",
+   "3. Annual leave",
+   "3.1 Carrying over unused leave"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "You may carry over up to 5 days of unused annual leave into the next year. Carried-over days must be used by 31 March, after which they are lost. Leave cannot be exchanged for pay, except on leaving the company."
+ },
+ {
+  "doc_id": "95d5f1f3-d9fb-494e-888f-8dc66a81c768",
+  "source": "hr_leave_policy.pdf",
+  "title": "Northwind Demo Ltd: Leave Policy",
+  "department": "HR",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Leave Policy > 2. Leave entitlements at a glance",
+  "heading_path": [
+   "Northwind Demo Ltd: Leave Policy",
+   "2. Leave entitlements at a glance"
+  ],
+  "page": 1,
+  "kind": "table",
+  "text": "| Leave type | Entitlement | Pay | Notes |\n|---|---|---|---|\n| Annual leave | 25 working days per year, plus public holidays | Full pay | Rises by 1 day for every 2 full years of service, up to 30 days |\n| Sick leave | 10 working days per rolling 12 months | Full pay | Then statutory sick pay. Self-certify up to 3 days |\n| Parental leave (primary carer) | 16 weeks | Full pay | A further 36 weeks may be taken at statutory pay |\n| Parental leave (secondary carer) | 4 weeks | Full pay | Must be taken within 12 months of the birth or adoption |\n| Bereavement leave | 5 working days (immediate family); 2 days (others) | Full pay | Immediate family: partner, child, parent, sibling |\n| Jury service | As required by the court | Full pay | Show the court summons |\n| Volunteering leave | 2 working days per year | Full pay | For registered charities, agreed with your manager |\n| Sabbatical | Up to 3 months | Unpaid | After 5 years of continuous service |"
+ },
+ {
+  "doc_id": "a75f1bb4-d6b1-4c42-b4e0-76c3913e06e7",
+  "source": "it_hardware_standard.pdf",
+  "title": "Northwind Demo Ltd: IT Hardware Standard",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: IT Hardware Standard > Accessories",
+  "heading_path": [
+   "Northwind Demo Ltd: IT Hardware Standard",
+   "Accessories"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "- Every desk has one 27-inch monitor, a keyboard and a mouse.\n\n- Home workers may request one monitor and a headset for home use.\n\n- Company mobile phones are issued only to sales staff and on-call engineers."
+ },
+ {
+  "doc_id": "a75f1bb4-d6b1-4c42-b4e0-76c3913e06e7",
+  "source": "it_hardware_standard.pdf",
+  "title": "Northwind Demo Ltd: IT Hardware Standard",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: IT Hardware Standard",
+  "heading_path": [
+   "Northwind Demo Ltd: IT Hardware Standard"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "Department: IT | Reference: IT-HW-002 v1.4 | Fictional document for testing only"
+ },
+ {
+  "doc_id": "a75f1bb4-d6b1-4c42-b4e0-76c3913e06e7",
+  "source": "it_hardware_standard.pdf",
+  "title": "Northwind Demo Ltd: IT Hardware Standard",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: IT Hardware Standard > Personal devices",
+  "heading_path": [
+   "Northwind Demo Ltd: IT Hardware Standard",
+   "Personal devices"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "Personal phones may be used for company email and chat only after enrolment in device management (MDM). Personal laptops must not be used for company work."
+ },
+ {
+  "doc_id": "a75f1bb4-d6b1-4c42-b4e0-76c3913e06e7",
+  "source": "it_hardware_standard.pdf",
+  "title": "Northwind Demo Ltd: IT Hardware Standard",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: IT Hardware Standard > Requests and returns",
+  "heading_path": [
+   "Northwind Demo Ltd: IT Hardware Standard",
+   "Requests and returns"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "Request hardware through the IT Service Desk portal. Standard items are delivered within 5 working days. Leavers return all equipment on their last day."
+ },
+ {
+  "doc_id": "a75f1bb4-d6b1-4c42-b4e0-76c3913e06e7",
+  "source": "it_hardware_standard.pdf",
+  "title": "Northwind Demo Ltd: IT Hardware Standard",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: IT Hardware Standard > Standard laptops by role",
+  "heading_path": [
+   "Northwind Demo Ltd: IT Hardware Standard",
+   "Standard laptops by role"
+  ],
+  "page": 1,
+  "kind": "table",
+  "text": "| Role profile | Laptop model | Memory | Storage | Replacement cycle |\n|---|---|---|---|---|\n| Standard (most staff) | NW-Lite 14 | 16 GB | 512 GB | 4 years |\n| Developer / data | NW-Pro 16 | 32 GB | 1 TB | 3 years |\n| Designer | NW-Pro 16 with colour-calibrated screen | 32 GB | 1 TB | 3 years |\n| Field sales | NW-Air 13 with 5G | 16 GB | 512 GB | 4 years |"
+ },
+ {
+  "doc_id": "33fda5d5-f7ad-4e6d-b049-1e21e9b6437e",
+  "source": "it_security_training.pptx",
+  "title": "IT Security Awareness Training 2026",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "IT Security Awareness Training 2026 > Passwords",
+  "heading_path": [
+   "IT Security Awareness Training 2026",
+   "Passwords"
+  ],
+  "page": 3,
+  "kind": "text",
+  "text": "- At least 14 characters: use a passphrase of 3 or 4 random words\n\n- Never reuse your Northwind password anywhere else\n\n- Store passwords in NorthPass, the company password manager\n\n- Passwords no longer expire, but change it at once if you think it is known"
+ },
+ {
+  "doc_id": "33fda5d5-f7ad-4e6d-b049-1e21e9b6437e",
+  "source": "it_security_training.pptx",
+  "title": "IT Security Awareness Training 2026",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "IT Security Awareness Training 2026 > Questions?",
+  "heading_path": [
+   "IT Security Awareness Training 2026",
+   "Questions?"
+  ],
+  "page": 8,
+  "kind": "text",
+  "text": "- IT Service Desk: extension 4357\n\n- Security team: security@northwind-demo.example\n\n- Information Security Policy: IT-SEC-001 on the intranet"
+ },
+ {
+  "doc_id": "33fda5d5-f7ad-4e6d-b049-1e21e9b6437e",
+  "source": "it_security_training.pptx",
+  "title": "IT Security Awareness Training 2026",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "IT Security Awareness Training 2026 > Working safely",
+  "heading_path": [
+   "IT Security Awareness Training 2026",
+   "Working safely"
+  ],
+  "page": 7,
+  "kind": "text",
+  "text": "- Lock your screen when you leave your desk (Windows key + L)\n\n- Screens lock automatically after 5 minutes\n\n- USB memory sticks are blocked, except encrypted company-issued ones\n\n- Use the NorthConnect VPN outside the office"
+ },
+ {
+  "doc_id": "33fda5d5-f7ad-4e6d-b049-1e21e9b6437e",
+  "source": "it_security_training.pptx",
+  "title": "IT Security Awareness Training 2026",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "IT Security Awareness Training 2026 > Multi-factor authentication (MFA)",
+  "heading_path": [
+   "IT Security Awareness Training 2026",
+   "Multi-factor authentication (MFA)"
+  ],
+  "page": 4,
+  "kind": "text",
+  "text": "- MFA is required on every company system\n\n- Approve only push notifications that you started yourself\n\n- Unexpected MFA prompt? Deny it and call the Service Desk"
+ },
+ {
+  "doc_id": "33fda5d5-f7ad-4e6d-b049-1e21e9b6437e",
+  "source": "it_security_training.pptx",
+  "title": "IT Security Awareness Training 2026",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "IT Security Awareness Training 2026 > Why security matters",
+  "heading_path": [
+   "IT Security Awareness Training 2026",
+   "Why security matters"
+  ],
+  "page": 2,
+  "kind": "text",
+  "text": "- Most breaches start with a person, not a computer\n\n- Training is mandatory for all staff every year, completed by 31 March\n\n- New starters complete it within their first 5 working days"
+ },
+ {
+  "doc_id": "33fda5d5-f7ad-4e6d-b049-1e21e9b6437e",
+  "source": "it_security_training.pptx",
+  "title": "IT Security Awareness Training 2026",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "IT Security Awareness Training 2026 > Lost or stolen device",
+  "heading_path": [
+   "IT Security Awareness Training 2026",
+   "Lost or stolen device"
+  ],
+  "page": 6,
+  "kind": "text",
+  "text": "- Report it to the IT Service Desk within 1 hour (extension 4357)\n\n- IT will lock and wipe the device remotely\n\n- Also report theft to the police and get a crime reference number"
+ },
+ {
+  "doc_id": "33fda5d5-f7ad-4e6d-b049-1e21e9b6437e",
+  "source": "it_security_training.pptx",
+  "title": "IT Security Awareness Training 2026",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "IT Security Awareness Training 2026 > Spotting phishing",
+  "heading_path": [
+   "IT Security Awareness Training 2026",
+   "Spotting phishing"
+  ],
+  "page": 5,
+  "kind": "text",
+  "text": "- Urgent tone, unexpected attachments, odd sender addresses\n\n- Hover over links before clicking\n\n- Report it with the Report Phish button in Outlook\n\n- Or forward it to security@northwind-demo.example"
+ },
+ {
+  "doc_id": "33fda5d5-f7ad-4e6d-b049-1e21e9b6437e",
+  "source": "it_security_training.pptx",
+  "title": "IT Security Awareness Training 2026",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "IT Security Awareness Training 2026",
+  "heading_path": [
+   "IT Security Awareness Training 2026"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "Northwind Demo Ltd | Department: IT | Fictional document for testing only"
+ },
+ {
+  "doc_id": "02082c47-1315-4ac9-994c-e9db66832dc8",
+  "source": "it_service_desk_sla.pdf",
+  "title": "Northwind Demo Ltd: IT Service Desk Service Levels",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: IT Service Desk Service Levels > How to contact the IT Service Desk",
+  "heading_path": [
+   "Northwind Demo Ltd: IT Service Desk Service Levels",
+   "How to contact the IT Service Desk"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "- Portal: helpdesk.northwind-demo.example (best for non-urgent requests)\n\n- Phone: extension 4357 (H-E-L-P), or +44 20 7946 0435 from outside\n\n- Email: servicedesk@northwind-demo.example\n\n- Opening hours: Monday to Friday, 08:00 to 18:00 UK time\n\n- Priority 1 outside opening hours: on-call line +44 20 7946 0999"
+ },
+ {
+  "doc_id": "02082c47-1315-4ac9-994c-e9db66832dc8",
+  "source": "it_service_desk_sla.pdf",
+  "title": "Northwind Demo Ltd: IT Service Desk Service Levels",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: IT Service Desk Service Levels",
+  "heading_path": [
+   "Northwind Demo Ltd: IT Service Desk Service Levels"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "Department: IT | Reference: IT-SLA-001 v2.1 | Fictional document for testing only"
+ },
+ {
+  "doc_id": "02082c47-1315-4ac9-994c-e9db66832dc8",
+  "source": "it_service_desk_sla.pdf",
+  "title": "Northwind Demo Ltd: IT Service Desk Service Levels",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: IT Service Desk Service Levels > Escalation",
+  "heading_path": [
+   "Northwind Demo Ltd: IT Service Desk Service Levels",
+   "Escalation"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "If a target is missed, the ticket is escalated automatically to the IT Service Manager. You can also ask for escalation by replying 'escalate' to the ticket."
+ },
+ {
+  "doc_id": "02082c47-1315-4ac9-994c-e9db66832dc8",
+  "source": "it_service_desk_sla.pdf",
+  "title": "Northwind Demo Ltd: IT Service Desk Service Levels",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: IT Service Desk Service Levels > Priorities and target times",
+  "heading_path": [
+   "Northwind Demo Ltd: IT Service Desk Service Levels",
+   "Priorities and target times"
+  ],
+  "page": 1,
+  "kind": "table",
+  "text": "| Priority | Meaning | Example | First response | Resolution target |\n|---|---|---|---|---|\n| P1 Critical | Many people cannot work | Email down for an office | 15 minutes | 4 hours (24/7) |\n| P2 High | One team or key system badly affected | Finance system very slow | 1 hour | 8 business hours |\n| P3 Normal | One person affected, workaround exists | Printer not working | 4 business hours | 3 business days |\n| P4 Request | Something new is needed | New software or access | 1 business day | 10 business days |"
+ },
+ {
+  "doc_id": "e18541a9-c276-4bc1-951e-170261cfb57c",
+  "source": "notice_office_closure_scan.png",
+  "title": "NORTHWIND DEMO LTD FACILITIES NOTICE",
+  "department": "General",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "NORTHWIND DEMO LTD FACILITIES NOTICE > MANCHESTER OFFICE CLOSURE",
+  "heading_path": [
+   "NORTHWIND DEMO LTD FACILITIES NOTICE",
+   "MANCHESTER OFFICE CLOSURE"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "The Manchester office (Unit 5, Mill Street) will be CLOSED from Friday 15 January 2027 to Monday 18 January 2027 (inclusive).\n\nReason: replacement of both passenger lifts.\n\nAll Manchester staff should work from home on these days. Meeting rooms are cancelled. The office reopens on Tuesday 19 January 2027 at 08:00.\n\nQuestions: Priya Raman, Facilities Manager, extension 2210.\n\nDepartment: General Ref: FAC-2027-01 Fictional document for testing only"
+ },
+ {
+  "doc_id": "322a4388-5093-46b8-9272-c1436a52673a",
+  "source": "office_locations_contacts.xlsx",
+  "title": "office locations contacts",
+  "department": "General",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "office locations contacts > Key Contacts",
+  "heading_path": [
+   "office locations contacts",
+   "Key Contacts"
+  ],
+  "page": null,
+  "kind": "table",
+  "text": "Key Contacts\n\n| Role | Name | Department | Email | Phone / extension | Based in |\n|---|---|---|---|---|---|\n| Chief Executive Officer | Eleanor Marsh | General | eleanor.marsh@northwind-demo.example | ext. 1000 | London |\n| Chief Financial Officer | Tomasz Nowak | Finance | tomasz.nowak@northwind-demo.example | ext. 1100 | London |\n| Finance Director | Grace Adeyemi | Finance | grace.adeyemi@northwind-demo.example | ext. 1110 | Manchester |\n| Head of HR | Aisha Okafor | HR | aisha.okafor@northwind-demo.example | ext. 2100 | London |\n| Head of IT | Daniel Reyes | IT | daniel.reyes@northwind-demo.example | ext. 4300 | Manchester |\n| IT Service Desk | Service Desk team | IT | servicedesk@northwind-demo.example | ext. 4357 | All offices |\n| Information Security Lead | Mei Lin | IT | security@northwind-demo.example | ext. 4310 | London |\n| Data Protection Officer | Robert Hale | General | dpo@northwind-demo.example | ext. 1200 | Dublin |\n| Facilities Manager (London) | Sam Whitfield | General | facilities@northwind-demo.example | ext. 2200 | London |\n| Facilities Manager (Manchester) | Priya Raman | General | facilities@northwind-demo.example | ext. 2210 | Manchester |"
+ },
+ {
+  "doc_id": "322a4388-5093-46b8-9272-c1436a52673a",
+  "source": "office_locations_contacts.xlsx",
+  "title": "office locations contacts",
+  "department": "General",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "office locations contacts > Offices",
+  "heading_path": [
+   "office locations contacts",
+   "Offices"
+  ],
+  "page": null,
+  "kind": "table",
+  "text": "Offices\n\n| Office | Type | Address | Country | Main phone | Desks | Opening hours | Facilities contact |\n|---|---|---|---|---|---|---|---|\n| London | Head office | 12 Harbour Row, London EC2A 4XZ | United Kingdom | +44 20 7946 0100 | 220 | Mon-Fri 07:00-20:00 | Sam Whitfield, ext. 2200 |\n| Manchester | Regional office | Unit 5, Mill Street, Manchester M1 7QZ | United Kingdom | +44 161 496 0200 | 90 | Mon-Fri 07:30-19:00 | Priya Raman, ext. 2210 |\n| Dublin | Regional office | Floor 3, 40 Quay Road, Dublin 2, D02 XY99 | Ireland | +353 1 555 0300 | 60 | Mon-Fri 08:00-19:00 | Ciara Byrne, ext. 2220 |\n| Berlin | Sales office | Lindenhof 8, 10117 Berlin | Germany | +49 30 5555 0400 | 45 | Mon-Fri 08:00-18:30 | Jonas Weber, ext. 2230 |"
+ },
+ {
+  "doc_id": "c623bce3-f791-4e65-a70e-aaa9529ccbd1",
+  "source": "onboarding_checklist.docx",
+  "title": "New Starter Onboarding Checklist",
+  "department": "HR",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "New Starter Onboarding Checklist > First months",
+  "heading_path": [
+   "New Starter Onboarding Checklist",
+   "First months"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "- Agree objectives for probation with your manager in the first 30 days.\n\n- Probation review meetings at 3 months and at 6 months.\n\n- Probation lasts 6 months and may be extended once by up to 3 months."
+ },
+ {
+  "doc_id": "c623bce3-f791-4e65-a70e-aaa9529ccbd1",
+  "source": "onboarding_checklist.docx",
+  "title": "New Starter Onboarding Checklist",
+  "department": "HR",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "New Starter Onboarding Checklist",
+  "heading_path": [
+   "New Starter Onboarding Checklist"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "Northwind Demo Ltd. Department: HR. Reference: HR-ON-003. Fictional document for testing only.\n\nUse this checklist for every new starter. The hiring manager owns the checklist and HR checks it at the end of the first month."
+ },
+ {
+  "doc_id": "c623bce3-f791-4e65-a70e-aaa9529ccbd1",
+  "source": "onboarding_checklist.docx",
+  "title": "New Starter Onboarding Checklist",
+  "department": "HR",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "New Starter Onboarding Checklist > Before day one",
+  "heading_path": [
+   "New Starter Onboarding Checklist",
+   "Before day one"
+  ],
+  "page": null,
+  "kind": "table",
+  "text": "| Task | Owner | When |\n|---|---|---|\n| Send contract and collect right-to-work documents | HR | On offer acceptance |\n| Order laptop and accounts | IT | 10 working days before start |\n| Prepare desk and building pass | Facilities | 3 working days before start |\n| Choose an onboarding buddy | Hiring manager | 1 week before start |"
+ },
+ {
+  "doc_id": "c623bce3-f791-4e65-a70e-aaa9529ccbd1",
+  "source": "onboarding_checklist.docx",
+  "title": "New Starter Onboarding Checklist",
+  "department": "HR",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "New Starter Onboarding Checklist > Week one",
+  "heading_path": [
+   "New Starter Onboarding Checklist",
+   "Week one"
+  ],
+  "page": null,
+  "kind": "table",
+  "text": "| Task | Owner | When |\n|---|---|---|\n| Welcome meeting and office tour | Hiring manager | Day 1, 09:30 |\n| Collect laptop and set up MFA | IT | Day 1 |\n| Complete IT security awareness training | New starter | Within first 5 working days |\n| Read the Employee Handbook and Leave Policy | New starter | Within first week |\n| Lunch with onboarding buddy | Buddy | Week 1 |"
+ },
+ {
+  "doc_id": "c734dd82-df99-4d19-8258-636ede581a31",
+  "source": "procurement_policy.pdf",
+  "title": "Northwind Demo Ltd: Procurement Policy",
+  "department": "Finance",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Procurement Policy > 3. Purchase orders",
+  "heading_path": [
+   "Northwind Demo Ltd: Procurement Policy",
+   "3. Purchase orders"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "- A purchase order (PO) must be raised in SpendWise before ordering anything over £500.\n\n- Invoices without a PO number are returned to the supplier.\n\n- Standard payment terms are 30 days from the invoice date."
+ },
+ {
+  "doc_id": "c734dd82-df99-4d19-8258-636ede581a31",
+  "source": "procurement_policy.pdf",
+  "title": "Northwind Demo Ltd: Procurement Policy",
+  "department": "Finance",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Procurement Policy > 5. Conflicts of interest",
+  "heading_path": [
+   "Northwind Demo Ltd: Procurement Policy",
+   "5. Conflicts of interest"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "Anyone involved in choosing a supplier must declare any personal or family link to that supplier to procurement@northwind-demo.example before the decision."
+ },
+ {
+  "doc_id": "c734dd82-df99-4d19-8258-636ede581a31",
+  "source": "procurement_policy.pdf",
+  "title": "Northwind Demo Ltd: Procurement Policy",
+  "department": "Finance",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Procurement Policy",
+  "heading_path": [
+   "Northwind Demo Ltd: Procurement Policy"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "Department: Finance | Reference: FIN-PR-004 v2.0 | Fictional document for testing only"
+ },
+ {
+  "doc_id": "c734dd82-df99-4d19-8258-636ede581a31",
+  "source": "procurement_policy.pdf",
+  "title": "Northwind Demo Ltd: Procurement Policy",
+  "department": "Finance",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Procurement Policy > 2. Approval limits",
+  "heading_path": [
+   "Northwind Demo Ltd: Procurement Policy",
+   "2. Approval limits"
+  ],
+  "page": 1,
+  "kind": "table",
+  "text": "The value is the total contract value excluding VAT, over the whole contract term. Splitting a purchase to stay under a limit is a disciplinary matter.\n\n| Total value (excl. VAT) | Who approves | Quotes needed |\n|---|---|---|\n| Up to £1,000 | Line manager | None |\n| £1,000.01 to £10,000 | Head of Department | 1 written quote |\n| £10,000.01 to £50,000 | Finance Director | 3 written quotes |\n| Over £50,000 | Chief Financial Officer (CFO) | Formal tender run by Finance |"
+ },
+ {
+  "doc_id": "c734dd82-df99-4d19-8258-636ede581a31",
+  "source": "procurement_policy.pdf",
+  "title": "Northwind Demo Ltd: Procurement Policy",
+  "department": "Finance",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Procurement Policy > 1. Why this policy exists",
+  "heading_path": [
+   "Northwind Demo Ltd: Procurement Policy",
+   "1. Why this policy exists"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "To make sure Northwind Demo Ltd gets good value, treats suppliers fairly and can show who approved every purchase."
+ },
+ {
+  "doc_id": "c734dd82-df99-4d19-8258-636ede581a31",
+  "source": "procurement_policy.pdf",
+  "title": "Northwind Demo Ltd: Procurement Policy",
+  "department": "Finance",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Procurement Policy > 4. Preferred suppliers",
+  "heading_path": [
+   "Northwind Demo Ltd: Procurement Policy",
+   "4. Preferred suppliers"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "Using a non-preferred supplier for these categories needs Finance approval."
+ },
+ {
+  "doc_id": "c734dd82-df99-4d19-8258-636ede581a31",
+  "source": "procurement_policy.pdf",
+  "title": "Northwind Demo Ltd: Procurement Policy",
+  "department": "Finance",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Procurement Policy > 4. Preferred suppliers",
+  "heading_path": [
+   "Northwind Demo Ltd: Procurement Policy",
+   "4. Preferred suppliers"
+  ],
+  "page": 1,
+  "kind": "table",
+  "text": "| Category | Preferred supplier | Contact |\n|---|---|---|\n| Office supplies | Paperleaf Supplies | orders@paperleaf.example |\n| IT hardware | Brightbyte Systems | sales@brightbyte.example |\n| Travel booking | Compass Travel Desk | book@compasstravel.example |\n| Catering | Greenfork Catering | events@greenfork.example |"
+ },
+ {
+  "doc_id": "b2c84bc5-fe44-4fa8-8441-c12282371703",
+  "source": "q3_2026_budget_summary.pdf",
+  "title": "Northwind Demo Ltd: Q3 2026 Budget Summary",
+  "department": "Finance",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Q3 2026 Budget Summary > Comments",
+  "heading_path": [
+   "Northwind Demo Ltd: Q3 2026 Budget Summary",
+   "Comments"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "- IT had the largest overspend (+£79,800, +8.4%) because the laptop refresh planned for Q4 was brought forward. The full-year IT budget is unchanged.\n\n- Marketing underspent by £22,000 because the autumn campaign moved to Q4.\n\n- Overall spend was £108,900 (2.5%) above budget.\n\nPrepared by Finance. Questions: finance@northwind-demo.example."
+ },
+ {
+  "doc_id": "b2c84bc5-fe44-4fa8-8441-c12282371703",
+  "source": "q3_2026_budget_summary.pdf",
+  "title": "Northwind Demo Ltd: Q3 2026 Budget Summary",
+  "department": "Finance",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Q3 2026 Budget Summary",
+  "heading_path": [
+   "Northwind Demo Ltd: Q3 2026 Budget Summary"
+  ],
+  "page": 1,
+  "kind": "text",
+  "text": "Department: Finance | Reference: FIN-BUD-Q3-2026 | Fictional document for testing only"
+ },
+ {
+  "doc_id": "b2c84bc5-fe44-4fa8-8441-c12282371703",
+  "source": "q3_2026_budget_summary.pdf",
+  "title": "Northwind Demo Ltd: Q3 2026 Budget Summary",
+  "department": "Finance",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Northwind Demo Ltd: Q3 2026 Budget Summary > Summary",
+  "heading_path": [
+   "Northwind Demo Ltd: Q3 2026 Budget Summary",
+   "Summary"
+  ],
+  "page": 1,
+  "kind": "table",
+  "text": "This report compares budgeted and actual operating spend for the third quarter of 2026 (1 July to 30 September 2026). A positive variance means the department spent more than its budget.\n\n| Department | Budget (£) | Actual (£) | Variance (£) | Variance % | Main reason |\n|---|---|---|---|---|---|\n| HR | 420,000 | 431,000 | +11,000 | +2.6% | Recruitment fees for 6 engineering hires |\n| IT | 950,000 | 1,029,800 | +79,800 | +8.4% | Laptop refresh brought forward from Q4 |\n| Finance | 380,000 | 371,500 | -8,500 | -2.2% | Audit fees lower than expected |\n| Sales | 1,200,000 | 1,236,000 | +36,000 | +3.0% | Trade show in Berlin |\n| Marketing | 610,000 | 588,000 | -22,000 | -3.6% | Campaign moved to Q4 |\n| Operations | 740,000 | 752,600 | +12,600 | +1.7% | Energy costs at Manchester office |\n| Total | 4,300,000 | 4,408,900 | +108,900 | +2.5% |  |"
+ },
+ {
+  "doc_id": "6cc6cde7-86ad-46ef-89ef-3528eb6eddea",
+  "source": "remote_access_vpn_guide.docx",
+  "title": "Remote Access (VPN) Guide",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Remote Access (VPN) Guide > Rules",
+  "heading_path": [
+   "Remote Access (VPN) Guide",
+   "Rules"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "- Connections are disconnected automatically after 12 hours.\n\n- Split tunnelling is disabled: all traffic goes through the VPN while connected.\n\n- Do not use the VPN on shared or public computers."
+ },
+ {
+  "doc_id": "6cc6cde7-86ad-46ef-89ef-3528eb6eddea",
+  "source": "remote_access_vpn_guide.docx",
+  "title": "Remote Access (VPN) Guide",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Remote Access (VPN) Guide > Setting up NorthConnect",
+  "heading_path": [
+   "Remote Access (VPN) Guide",
+   "Setting up NorthConnect"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "- Open Company Portal on your laptop and install NorthConnect VPN.\n\n- Open NorthConnect and enter the server address vpn.northwind-demo.example.\n\n- Sign in with your normal Northwind username and password.\n\n- Approve the push notification in the authenticator app (MFA).\n\n- Wait for the status to show Connected (a green shield)."
+ },
+ {
+  "doc_id": "6cc6cde7-86ad-46ef-89ef-3528eb6eddea",
+  "source": "remote_access_vpn_guide.docx",
+  "title": "Remote Access (VPN) Guide",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Remote Access (VPN) Guide",
+  "heading_path": [
+   "Remote Access (VPN) Guide"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "Northwind Demo Ltd. Department: IT. Reference: IT-VPN-005 v1.2. Fictional document for testing only."
+ },
+ {
+  "doc_id": "6cc6cde7-86ad-46ef-89ef-3528eb6eddea",
+  "source": "remote_access_vpn_guide.docx",
+  "title": "Remote Access (VPN) Guide",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Remote Access (VPN) Guide > When you need the VPN",
+  "heading_path": [
+   "Remote Access (VPN) Guide",
+   "When you need the VPN"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "Use the NorthConnect VPN whenever you work outside a Northwind office and need the finance system, PeopleHub (HR portal) or shared drives. Email and chat work without the VPN."
+ },
+ {
+  "doc_id": "6cc6cde7-86ad-46ef-89ef-3528eb6eddea",
+  "source": "remote_access_vpn_guide.docx",
+  "title": "Remote Access (VPN) Guide",
+  "department": "IT",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Remote Access (VPN) Guide > Troubleshooting",
+  "heading_path": [
+   "Remote Access (VPN) Guide",
+   "Troubleshooting"
+  ],
+  "page": null,
+  "kind": "table",
+  "text": "| Problem or error | What to do |\n|---|---|\n| Error 809: cannot reach server | Check your internet connection; hotel or guest Wi-Fi may block VPNs, try a phone hotspot. |\n| No MFA push arrives | Open the authenticator app and pull down to refresh; check the phone's time is set automatically. |\n| Connected but shared drives missing | Disconnect, wait 30 seconds and reconnect. |\n| Account locked | Call the IT Service Desk on extension 4357. |"
+ },
+ {
+  "doc_id": "e3778d14-5b18-44f1-9370-7c142222f233",
+  "source": "salary_bands_2026.csv",
+  "title": "salary bands 2026",
+  "department": "HR",
+  "allowed_roles": [
+   "admin",
+   "hr"
+  ],
+  "heading_text": "salary bands 2026",
+  "heading_path": [
+   "salary bands 2026"
+  ],
+  "page": null,
+  "kind": "table",
+  "text": "| grade | job_family | example_title | min_gbp | midpoint_gbp | max_gbp | bonus_target_pct | department_owner | confidentiality |\n|---|---|---|---|---|---|---|---|---|\n| G1 | Operations | Office Assistant | 24000 | 27000 | 30000 | 0 | HR | HR restricted |\n| G2 | Operations | Office Coordinator | 28000 | 31500 | 35000 | 0 | HR | HR restricted |\n| G2 | Sales | Sales Development Rep | 30000 | 33000 | 36000 | 20 | HR | HR restricted |\n| G3 | Finance | Accounts Assistant | 32000 | 36000 | 40000 | 5 | HR | HR restricted |\n| G3 | HR | HR Advisor | 34000 | 38000 | 42000 | 5 | HR | HR restricted |\n| G3 | Engineering | Software Engineer I | 40000 | 44000 | 48000 | 5 | HR | HR restricted |\n| G4 | Engineering | Software Engineer II | 52000 | 60000 | 68000 | 8 | HR | HR restricted |\n| G4 | Sales | Account Executive | 45000 | 50000 | 55000 | 30 | HR | HR restricted |\n| G4 | Finance | Financial Analyst | 44000 | 49000 | 54000 | 8 | HR | HR restricted |\n| G4 | HR | HR Business Partner | 46000 | 51000 | 56000 | 8 | HR | HR restricted |\n| G5 | Engineering | Senior Software Engineer | 68000 | 76500 | 85000 | 10 | HR | HR restricted |\n| G5 | Sales | Senior Account Executive | 58000 | 64000 | 70000 | 35 | HR | HR restricted |\n| G5 | Finance | Finance Manager | 58000 | 65000 | 72000 | 10 | HR | HR restricted |\n| G6 | Engineering | Staff Engineer | 85000 | 95000 | 105000 | 12 | HR | HR restricted |\n| G6 | Engineering | Engineering Manager | 88000 | 98000 | 108000 | 12 | HR | HR restricted |\n| G6 | HR | Head of People Operations | 72000 | 80000 | 88000 | 12 | HR | HR restricted |\n| G7 | Engineering | Director of Engineering | 110000 | 122500 | 135000 | 15 | HR | HR restricted |\n| G7 | Finance | Finance Director | 105000 | 116500 | 128000 | 15 | HR | HR restricted |\n| G8 | Executive | Chief Officer | 140000 | 165000 | 190000 | 25 | HR | HR restricted |"
+ },
+ {
+  "doc_id": "c439a152-dc00-4f7e-8356-570ca8440025",
+  "source": "travel_expenses_policy.docx",
+  "title": "Travel and Expenses Policy",
+  "department": "Finance",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Travel and Expenses Policy > 2. Flights and trains",
+  "heading_path": [
+   "Travel and Expenses Policy",
+   "2. Flights and trains"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "- Economy class is the standard for all flights.\n\n- Business class is allowed only for flights longer than 6 hours, with Director approval.\n\n- Standard class rail travel; first class only if it is cheaper than standard."
+ },
+ {
+  "doc_id": "c439a152-dc00-4f7e-8356-570ca8440025",
+  "source": "travel_expenses_policy.docx",
+  "title": "Travel and Expenses Policy",
+  "department": "Finance",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Travel and Expenses Policy > 6. Making a claim",
+  "heading_path": [
+   "Travel and Expenses Policy",
+   "6. Making a claim"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "- Submit your claim in SpendWise within 30 days of the expense.\n\n- Attach a receipt for every item over £10.\n\n- Your manager approves the claim; Finance pays approved claims in the next monthly payroll.\n\nClaims submitted more than 90 days late will not be paid. Questions: expenses@northwind-demo.example."
+ },
+ {
+  "doc_id": "c439a152-dc00-4f7e-8356-570ca8440025",
+  "source": "travel_expenses_policy.docx",
+  "title": "Travel and Expenses Policy",
+  "department": "Finance",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Travel and Expenses Policy > 4. Meals and entertainment",
+  "heading_path": [
+   "Travel and Expenses Policy",
+   "4. Meals and entertainment"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "- The daily meal allowance covers breakfast, lunch and dinner while travelling.\n\n- Alcohol is not reimbursed, except as part of approved client entertainment.\n\n- Client entertainment is limited to £75 per person and must be approved in advance by your Head of Department."
+ },
+ {
+  "doc_id": "c439a152-dc00-4f7e-8356-570ca8440025",
+  "source": "travel_expenses_policy.docx",
+  "title": "Travel and Expenses Policy",
+  "department": "Finance",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Travel and Expenses Policy > 1. Before you travel",
+  "heading_path": [
+   "Travel and Expenses Policy",
+   "1. Before you travel"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "All business travel must be approved by your line manager before booking. Book flights, trains and hotels through Compass Travel Desk so that costs are tracked and travellers can be located in an emergency."
+ },
+ {
+  "doc_id": "c439a152-dc00-4f7e-8356-570ca8440025",
+  "source": "travel_expenses_policy.docx",
+  "title": "Travel and Expenses Policy",
+  "department": "Finance",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Travel and Expenses Policy > 5. Using your own car",
+  "heading_path": [
+   "Travel and Expenses Policy",
+   "5. Using your own car"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "Business mileage in a private car is paid at 45p per mile for the first 10,000 miles in a tax year and 25p per mile after that. Commuting to your normal office is not business mileage."
+ },
+ {
+  "doc_id": "c439a152-dc00-4f7e-8356-570ca8440025",
+  "source": "travel_expenses_policy.docx",
+  "title": "Travel and Expenses Policy",
+  "department": "Finance",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Travel and Expenses Policy",
+  "heading_path": [
+   "Travel and Expenses Policy"
+  ],
+  "page": null,
+  "kind": "text",
+  "text": "Northwind Demo Ltd. Department: Finance. Reference: FIN-TE-002 v4.1, effective 1 April 2026. Fictional document for testing only."
+ },
+ {
+  "doc_id": "c439a152-dc00-4f7e-8356-570ca8440025",
+  "source": "travel_expenses_policy.docx",
+  "title": "Travel and Expenses Policy",
+  "department": "Finance",
+  "allowed_roles": [
+   "all"
+  ],
+  "heading_text": "Travel and Expenses Policy > 3. Hotels",
+  "heading_path": [
+   "Travel and Expenses Policy",
+   "3. Hotels"
+  ],
+  "page": null,
+  "kind": "table",
+  "text": "The maximum hotel cost per night, including taxes and excluding breakfast, is:\n\n| City | Hotel cap per night | Daily meal allowance (per diem) |\n|---|---|---|\n| London | £180 | £50 |\n| Manchester | £120 | £40 |\n| Other UK cities | £130 | £40 |\n| Dublin | €170 | €55 |\n| Berlin | €150 | €50 |\n| Anywhere else | £150 or local equivalent | £45 or local equivalent |"
+ }
+]

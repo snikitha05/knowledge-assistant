@@ -1,6 +1,6 @@
 """Log in with a username and password; get a token to send as `Authorization: Bearer …`."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.security import OAuth2PasswordRequestForm
 from pydantic import BaseModel
 from sqlalchemy import select
@@ -12,6 +12,7 @@ from app.core.db import get_session
 from app.core.logging import get_logger
 from app.core.models import User
 from app.core.security import burn_password_check, create_access_token, verify_password
+from app.guardrails.rate_limit import ip_key, limiter, login_ip_limit
 
 router = APIRouter(prefix="/auth", tags=["login"])
 log = get_logger(__name__)
@@ -27,7 +28,9 @@ class TokenOut(BaseModel):
 
 
 @router.post("/login", response_model=TokenOut, summary="Log in (username + password)")
+@limiter.limit(login_ip_limit, key_func=ip_key)
 async def login(
+    request: Request,
     form: OAuth2PasswordRequestForm = Depends(),
     session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),

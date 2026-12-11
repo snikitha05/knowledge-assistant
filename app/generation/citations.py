@@ -229,6 +229,8 @@ def check_sentence(segment: Segment, passages: list[str], settings: Settings,
         return Checked("", "removed", reason="empty", new_line=segment.new_line)
     if is_not_found(plain):
         return Checked(plain, "not_found", new_line=segment.new_line)
+    if not settings.guard_output_citations:  # citation check switched off: keep the sentence
+        return Checked(_retag(text, valid, len(passages)), "fact", valid, new_line=segment.new_line)
     if not valid:
         if plain.endswith(":") and not NUMBER.search(plain):
             return Checked(plain, "connector", new_line=segment.new_line)
@@ -260,10 +262,12 @@ class CitationFilter:
     sentences are supported; a lead-in (":") is released only before a supported sentence."""
 
     def __init__(self, passages: list[str], settings: Settings | None = None,
-                 question: str = ""):  # fmt: skip
+                 question: str = "", post=None):  # fmt: skip
         self.passages = passages
         self.question = question
         self.settings = settings or get_settings()
+        # Output guardrails, run on each sentence that passed (Checked → Checked).
+        self.post = post
         self.facts = 0
         self.pending: list[Checked] = []  # held back until enough facts are supported
         self.shown: list[Checked] = []
@@ -277,6 +281,8 @@ class CitationFilter:
     def accept(self, segment: Segment) -> list[Checked]:
         """Check one sentence; return the sentences that may be shown now."""
         c = check_sentence(segment, self.passages, self.settings, self.question)
+        if c.kind != "removed" and self.post is not None:
+            c = self.post(c)
         if c.kind == "removed":
             self.removed.append(c)
             return []

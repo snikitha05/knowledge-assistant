@@ -1,8 +1,10 @@
 """FastAPI application entry point. Run with `make run`. Interactive docs: /docs."""
 
+import asyncio
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from slowapi.errors import RateLimitExceeded
 
 from app.api.auto_index import cancel_pending
 from app.api.health import router as health_router
@@ -12,6 +14,7 @@ from app.core.db import close_db
 from app.core.logging import configure_logging, get_logger
 from app.core.middleware import RequestIDMiddleware
 from app.core.queue import close_queue
+from app.guardrails.rate_limit import limiter, rate_limited
 
 DESCRIPTION = """
 Answers questions **only** from the company's documents, citing every fact as `[S1]`, `[S2]`…
@@ -21,9 +24,32 @@ use any endpoint. Every `/api/v1` endpoint needs a login, except `POST /api/v1/a
 """
 
 
+def warm_up_guardrails() -> None:
+    """Load the guardrail models (and check the messages file) so the first question is fast."""
+    from app.guardrails.input_guard import get_input_guard
+
+    guard = get_input_guard()
+    guard.injection.classifier.load()
+    guard.toxicity.classifier.load()
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    log = get_logger(__name__)
+    task = None
+    if get_settings().guard_warmup:
+
+        async def warm():
+            try:
+                await asyncio.to_thread(warm_up_guardrails)
+                log.info("guardrails_ready")
+            except Exception as exc:  # the first question will try again
+                log.error("guardrails_warmup_failed", error=str(exc))
+
+        task = asyncio.create_task(warm())
     yield
+    if task is not None and not task.done():
+        task.cancel()
     await cancel_pending()
     await close_queue()
     await close_db()
@@ -34,6 +60,8 @@ def create_app() -> FastAPI:
     configure_logging(settings.log_level)
     app = FastAPI(title=settings.app_name, version="0.1.0", description=DESCRIPTION,
                   lifespan=lifespan)  # fmt: skip
+    app.state.limiter = limiter
+    app.add_exception_handler(RateLimitExceeded, rate_limited)
     app.add_middleware(RequestIDMiddleware)
     app.include_router(health_router)
     app.include_router(v1_router, prefix=settings.api_prefix)

@@ -5,11 +5,13 @@ from pathlib import Path
 
 import httpx
 import pytest
+import yaml
 
 from app.core.access import AccessScope
 from app.core.config import Settings
 from app.generation.llm import LLMError, OllamaClient, strip_thinking
 from app.generation.prompts import PromptError, load_prompt, parse_prompt
+from app.guardrails.messages import load_messages
 from app.retrieval.cache import RetrievalCache, normalise_question
 from app.retrieval.reranker import Reranker
 from app.retrieval.rewriter import QuestionRewriter, clean_rewrite, format_history
@@ -39,7 +41,10 @@ def test_every_prompt_file_has_a_version():
     files = list(PROMPTS.glob("*.yaml"))
     assert files
     for f in files:
-        assert load_prompt(f.stem, PROMPTS).version >= 1
+        if "messages" in yaml.safe_load(f.read_text()):  # user-facing texts (guardrails)
+            assert load_messages(f.stem, PROMPTS).version >= 1
+        else:
+            assert load_prompt(f.stem, PROMPTS).version >= 1
 
 
 def test_rewrite_prompt_renders():

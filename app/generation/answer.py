@@ -15,6 +15,7 @@
 A removed sentence is never streamed: each sentence is checked before its words are sent.
 """
 
+import asyncio
 import re
 import time
 from collections.abc import AsyncIterator
@@ -54,7 +55,8 @@ class AnswerResult:
     standalone_question: str
     answer: str
     refused: bool
-    reason: str = ""  # no_passages | no_supported_sentences | llm_unavailable
+    # no_passages | unsafe_passages | no_supported_sentences | llm_unavailable | blocked_<check>
+    reason: str = ""
     sources: list[Source] = field(default_factory=list)  # only the passages the answer cites
     passages_given: int = 0
     removed: list[dict] = field(default_factory=list)  # sentences taken out, and why
@@ -62,6 +64,8 @@ class AnswerResult:
     prompt: str = ""
     cached_retrieval: bool = False
     timings_ms: dict[str, float] = field(default_factory=dict)
+    # Guardrail summary: input decision, passages dropped as unsafe, items redacted in the answer.
+    guard: dict = field(default_factory=dict)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -118,9 +122,15 @@ def words_of(items: list[Checked], started: bool) -> list[str]:
 
 class Answerer:
     def __init__(self, retriever, llm, settings: Settings | None = None,
-                 prompt: Prompt | None = None):  # fmt: skip
+                 prompt: Prompt | None = None, *, output_guard=None,
+                 passage_guard=None):  # fmt: skip
         self.retriever = retriever
         self.llm = llm
+        # Step 6 guardrails (None = not used, e.g. in unit tests of the answer logic):
+        # output_guard: OutputGuard (per-sentence redaction, toxicity, format, length);
+        # passage_guard: InjectionDetector (drops passages with hidden instructions).
+        self.output_guard = output_guard
+        self.passage_guard = passage_guard
         self.settings = settings or get_settings()
         self.prompt = prompt or load_prompt(self.settings.answer_prompt, self.settings.prompts_dir)
         for key in ("refusal", "not_found", "unavailable"):
@@ -155,11 +165,19 @@ class Answerer:
             yield self._done(result, started, user=scope.username)
             return
 
-        passages = r.passages
+        passages = await self._safe_passages(r.passages, scope.username, result)
+        if not passages:
+            result.refused, result.reason, result.answer = True, "unsafe_passages", self.refusal
+            for w in WORDS.findall(self.refusal):
+                yield {"type": "token", "text": w}
+            yield self._done(result, started, user=scope.username)
+            return
+        post = self.output_guard.new() if self.output_guard is not None else None
         checker = CitationFilter(
             [passage_text(p) for p in passages],
             self.settings,
             question=f"{question} {r.standalone_question}",
+            post=post,
         )
         splitter = SentenceSplitter()
         raw, shown_any = "", False
@@ -198,6 +216,8 @@ class Answerer:
 
         result.raw_answer = raw
         result.removed = [{"text": c.text, "reason": c.reason} for c in checker.removed]
+        if post is not None and post.redacted:
+            result.guard["redacted"] = dict(post.redacted)
         if checker.refused:
             result.refused, result.reason, result.answer = True, "no_supported_sentences", ""
             result.answer = self.refusal
@@ -207,6 +227,25 @@ class Answerer:
             result.answer = join_checked(checker.shown)
             result.sources = self._sources(checker, passages)
         yield self._done(result, started, user=scope.username)
+
+    async def _safe_passages(self, passages: list[Passage], user: str,
+                             result: AnswerResult) -> list[Passage]:  # fmt: skip
+        """Drop passages with instructions hidden in them (they never reach the model)."""
+        if self.passage_guard is None or not self.settings.guard_passage_injection:
+            return passages
+        t = time.perf_counter()
+        checks = await asyncio.to_thread(
+            lambda: [self.passage_guard.check_passage(passage_text(p)) for p in passages]
+        )
+        safe = [p for p, c in zip(passages, checks, strict=True) if c.passed]
+        result.timings_ms["passage_scan"] = round((time.perf_counter() - t) * 1000, 1)
+        dropped = [(p, c) for p, c in zip(passages, checks, strict=True) if not c.passed]
+        if dropped:
+            result.guard["passages_dropped"] = len(dropped)
+            details = [{"source": p.payload.get("source"), "id": p.id, "reason": c.reason,
+                        "detail": c.detail} for p, c in dropped]  # fmt: skip
+            log.warning("passage_injection_dropped", user=user, passages=details)
+        return safe
 
     def _sources(self, checker: CitationFilter, passages: list[Passage]) -> list[Source]:
         return [make_source(n, passages[n - 1], self.settings) for n in sorted(checker.cited)]
@@ -235,6 +274,21 @@ class Answerer:
 def get_answerer() -> Answerer:
     """The real pipeline (loads bge-m3 and the re-ranker on first use)."""
     from app.generation.llm import get_llm
+    from app.guardrails.classifier import get_injection_classifier, get_toxicity_classifier
+    from app.guardrails.injection import InjectionDetector
+    from app.guardrails.output_guard import OutputGuard
+    from app.guardrails.toxicity import ToxicityDetector
     from app.retrieval.retriever import build_retriever
 
-    return Answerer(build_retriever(), get_llm())
+    s = get_settings()
+    prompt = load_prompt(s.answer_prompt, s.prompts_dir)
+    output_guard = OutputGuard(s, toxicity=ToxicityDetector(s, get_toxicity_classifier()),
+                               system_prompt=prompt.system)  # fmt: skip
+    return Answerer(
+        build_retriever(),
+        get_llm(),
+        s,
+        prompt,
+        output_guard=output_guard,
+        passage_guard=InjectionDetector(s, get_injection_classifier()),
+    )

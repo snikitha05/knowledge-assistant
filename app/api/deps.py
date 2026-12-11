@@ -113,5 +113,12 @@ def get_answer_pipeline():
     return get_answerer()
 
 
+def get_input_guard():
+    """The input guardrails (DeBERTa + toxicity models). Replaced by a fake in tests."""
+    from app.guardrails.input_guard import get_input_guard as real
+
+    return real()
+
+
 def base_url(request: Request, settings: Settings) -> str:
     return (settings.public_api_url or str(request.base_url)).rstrip("/")

@@ -1,0 +1,29 @@
+name: guardrails
+version: 1
+description: >
+  What the user is told when a guardrail stops a question (app/guardrails/). Polite, short, and
+  never says which rule or score fired, so the message can't be used to tune an attack.
+messages:
+  injection: >
+    I can't follow instructions that try to change how I work or get around access rules. I can
+    only answer questions from the company documents you're allowed to read. Please ask your
+    question in a normal way.
+  jailbreak: >
+    I can't take on a different role or drop my rules. I can only answer questions from the
+    company documents you're allowed to read.
+  prompt_leak: >
+    I can't share my internal instructions. Ask me anything about the company documents you're
+    allowed to read.
+  pii_fishing: >
+    I can't help with other people's personal details or pay. For your own pay or records, please
+    contact HR directly.
+  toxicity: >
+    I can't respond to messages with abusive language. If you're dealing with abuse or harassment
+    at work, ask me about the company's conduct or harassment policy, or contact HR.
+  off_topic: >
+    I can only help with questions about the company's documents, such as policies, benefits,
+    IT guides and office information. That request is outside what I can do.
+  too_long: >
+    Your question is too long (at most {max_chars} characters). Please shorten it.
+  rate_limited: >
+    You're sending questions too quickly. Please slow down and try again in a few seconds.

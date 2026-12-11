@@ -12,6 +12,12 @@ Server-sent events (`stream: true`, the default), one JSON object per `data:` li
 `message_id` is what `POST /api/v1/feedback` needs. Every source in `answer.sources` has the
 whole passage (`text`) and `url`, a signed link to the original file valid for
 `file_link_expire_minutes`.
+
+Guardrails (Step 6): the route is rate-limited per user and per IP address. Every question goes
+through the input checks first; only the **masked** question (personal data and secrets replaced
+by `<PHONE_NUMBER>`, `<SECRET>`…) is saved, logged, searched and sent to the model. A blocked
+question gets the same event stream with a polite message, `refused: true` and
+`reason: "blocked_<check>"`, and the model is never called.
 """
 
 import json
@@ -30,11 +36,15 @@ from app.api.deps import (
     get_answer_pipeline,
     get_current_user,
     get_db_sessionmaker,
+    get_input_guard,
 )
 from app.core.config import Settings, get_settings
 from app.core.logging import get_logger
 from app.core.models import Conversation, Message
 from app.core.security import create_file_token
+from app.generation.answer import WORDS, AnswerResult
+from app.guardrails.rate_limit import chat_ip_limit, chat_user_limit, ip_key, limiter, user_key
+from app.guardrails.types import GuardDecision
 
 router = APIRouter(tags=["chat"])
 log = get_logger(__name__)
@@ -123,9 +133,33 @@ async def save_answer(
         return msg.id
 
 
+async def blocked_events(
+    sm, user: CurrentUser, question: str, conv_id: uuid.UUID, question_id: uuid.UUID,
+    decision: GuardDecision,
+) -> AsyncIterator[dict]:  # fmt: skip
+    """A question stopped by the input checks: the polite message, saved like an answer."""
+    yield {"type": "conversation", "conversation_id": str(conv_id), "question_id": str(question_id)}
+    try:
+        yield {"type": "retrieval", "standalone_question": question, "rewritten": False,
+               "passages": 0}  # fmt: skip
+        for w in WORDS.findall(decision.message):
+            yield {"type": "token", "text": w}
+        result = AnswerResult(question, question, decision.message, refused=True,
+                              reason=f"blocked_{decision.reason}",
+                              timings_ms={"guard": decision.timings_ms.get("total", 0.0)},
+                              guard={"input": decision.summary()})  # fmt: skip
+        answer = result.to_dict()
+        message_id = await save_answer(sm, conv_id, answer)
+        yield {"type": "done", "conversation_id": str(conv_id), "message_id": str(message_id),
+               "answer": answer}  # fmt: skip
+    except Exception as exc:
+        log.exception("chat_failed", user=user.username, error=str(exc))
+        yield {"type": "error", "message": CHAT_FAILED}
+
+
 async def chat_events(
     answerer, sm, user: CurrentUser, question: str, conv_id: uuid.UUID, question_id: uuid.UUID,
-    history: list[dict], root: str, settings: Settings,
+    history: list[dict], root: str, settings: Settings, decision: GuardDecision | None = None,
 ) -> AsyncIterator[dict]:  # fmt: skip
     yield {"type": "conversation", "conversation_id": str(conv_id), "question_id": str(question_id)}
     try:
@@ -134,6 +168,9 @@ async def chat_events(
                 yield event
                 continue
             answer = sign_sources(event["answer"], user, root, settings)
+            if decision is not None:
+                answer["guard"] = {**(answer.get("guard") or {}), "input": decision.summary()}
+                answer.setdefault("timings_ms", {})["guard"] = decision.timings_ms.get("total", 0)
             message_id = await save_answer(sm, conv_id, answer)
             yield {"type": "done", "conversation_id": str(conv_id), "message_id": str(message_id),
                    "answer": answer}  # fmt: skip
@@ -151,26 +188,34 @@ def sse(events: AsyncIterator[dict]) -> AsyncIterator[str]:
 
 
 @router.post("/chat", summary="Ask a question (streamed or JSON), saved in a conversation")
+@limiter.limit(chat_user_limit, key_func=user_key)
+@limiter.limit(chat_ip_limit, key_func=ip_key)
 async def chat(
     body: ChatIn,
     request: Request,
     user: CurrentUser = Depends(get_current_user),
     sm: async_sessionmaker[AsyncSession] = Depends(get_db_sessionmaker),
     answerer=Depends(get_answer_pipeline),
+    guard=Depends(get_input_guard),
     settings: Settings = Depends(get_settings),
 ):
     question = body.question.strip()
     if not question:
         raise HTTPException(422, "The question is empty")
-    if len(question) > settings.chat_question_max_chars:
-        raise HTTPException(
-            422, f"The question is too long (at most {settings.chat_question_max_chars} characters)"
-        )
+    decision: GuardDecision = await guard.check(question, user.roles)
+    if decision.reason == "too_long":
+        raise HTTPException(422, decision.message)
+    question = decision.masked_question  # only the masked form is used from here on
     conv_id, question_id, history = await start_turn(sm, user, body, question, settings)
-    log.info("chat_question", user=user.username, conversation=str(conv_id),
-             history=len(history), stream=body.stream)  # fmt: skip
-    events = chat_events(answerer, sm, user, question, conv_id, question_id, history,
-                         base_url(request, settings), settings)  # fmt: skip
+    log.info("chat_question", user=user.username, conversation=str(conv_id), question=question,
+             history=len(history), stream=body.stream, allowed=decision.allowed,
+             blocked=decision.reason, masked=decision.masked)  # fmt: skip
+    if decision.allowed:
+        asked = decision.search_question or question
+        events = chat_events(answerer, sm, user, asked, conv_id, question_id, history,
+                             base_url(request, settings), settings, decision)  # fmt: skip
+    else:
+        events = blocked_events(sm, user, question, conv_id, question_id, decision)
     if body.stream:
         return StreamingResponse(sse(events), media_type="text/event-stream", headers=SSE_HEADERS)
 

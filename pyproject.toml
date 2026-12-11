@@ -27,6 +27,7 @@ dependencies = [
     "qdrant-client>=1.15,<1.16",
     "bcrypt>=5.1.0",
     "pyjwt>=2.15.1",
+    "slowapi>=0.1.10",
 ]
 
 [dependency-groups]
@@ -64,13 +65,18 @@ select = ["E", "F", "I", "B", "UP", "SIM"]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "-m 'not integration'"
+addopts = "-m 'not integration and not redteam'"
 markers = [
     "integration: needs the Docker services from `make up` and Ollama running",
+    "redteam: runs eval/redteam.jsonl with the real guardrail models (`make redteam`)",
 ]
 filterwarnings = [
     "ignore:Payload indexes have no effect in the local Qdrant:UserWarning",
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# The guardrail pattern lists are long regular expressions; splitting them hurts readability.
+"app/core/config.py" = ["E501"]
 
 [tool.ruff.lint.flake8-bugbear]
 extend-immutable-calls = ["fastapi.Depends", "fastapi.File", "fastapi.Form"]

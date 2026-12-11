@@ -128,7 +128,9 @@ async def answer(question: str) -> None:
     except LoginExpired:
         problem = LOGIN_EXPIRED
     except ApiError as exc:
-        problem = f"Sorry, that didn't work: {exc.message}"
+        # "Please slow down" (429) and "too long" (422) are already written for the user.
+        written = exc.status in (422, 429)
+        problem = exc.message if written else f"Sorry, that didn't work: {exc.message}"
     except httpx.HTTPError as exc:
         log.error("ui_chat_failed", error=f"{type(exc).__name__}: {exc}")
         problem = API_DOWN
