@@ -2,6 +2,7 @@
 
 import asyncio
 import os
+import uuid
 
 import asyncpg
 import pytest
@@ -10,6 +11,7 @@ from alembic.config import Config
 from alembic import command
 from app.core.config import Settings, get_settings
 from app.core.db import make_engine, make_sessionmaker
+from app.retrieval.vector_store import VectorStore
 
 TEST_DB = "knowledge_test"
 
@@ -64,3 +66,16 @@ class FakeQueue:
 @pytest.fixture
 def queue() -> FakeQueue:
     return FakeQueue()
+
+
+@pytest.fixture(scope="module")
+def live_settings():
+    """Real settings with throw-away cache keys; skips if the sample index is missing."""
+    s = get_settings().model_copy(update={
+        "retrieval_cache_prefix": f"test:{uuid.uuid4().hex[:8]}:cache:",
+        "retrieval_index_version_key": f"test:{uuid.uuid4().hex[:8]}:index_version",
+    })  # fmt: skip
+    store = VectorStore(settings=s)
+    if not store.client.collection_exists(s.qdrant_collection) or store.count() == 0:
+        pytest.skip("the sample documents are not indexed (run `make ingest`)")
+    return s

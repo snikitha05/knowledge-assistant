@@ -144,7 +144,7 @@ Containers reach it at `http://host.docker.internal:11434`. Development compose 
 **Goal:** grounded answers, every fact cited, honest refusals.
 
 **What gets built**
-- `prompts/answer.yaml` (version 1): passages are numbered `[S1]…[Sn]`. Answer only from them, cite every sentence, and say "I couldn't find this in the documents" otherwise.
+- `prompts/answer_v1.yaml` (name `answer`, version 1): passages are numbered `[S1]…[Sn]`. Answer only from them, cite every sentence, and say "I couldn't find this in the documents" otherwise.
 - `app/generation/llm.py`: Ollama client (streaming, timeouts, retries), with temperature from config.
 - `app/generation/citations.py`: parses `[Sx]`, removes citations to non-existent sources, flags sentences with no citation, and (optionally) runs a cheap overlap check that the cited passage supports the sentence. If too little survives, the answer becomes a refusal.
 - The response includes `sources[]` (id, title, heading path, page, snippet, link to the original file).
@@ -152,8 +152,8 @@ Containers reach it at `http://host.docker.internal:11434`. Development compose 
 **Tests:** fake LLM outputs with invalid citations are cleaned; uncited answers are refused; a real query against the samples has at least one valid citation (integration).
 
 **Done when**
-- [ ] A question answered by the sample documents gives an answer with `[S1]`-style markers that match listed sources.
-- [ ] "What is the CEO's favourite colour?" gets a polite "I couldn't find this in the company documents".
+- [x] A question answered by the sample documents gives an answer with `[S1]`-style markers that match listed sources.
+- [x] "What is the CEO's favourite colour?" gets a polite "I couldn't find this in the company documents".
 
 ## Step 5: API and chat screen
 **Goal:** people and other programs can use it.

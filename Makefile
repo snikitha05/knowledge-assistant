@@ -5,7 +5,7 @@ UV := uv
 LLM_MODEL ?= qwen3:8b
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up up-all down run worker ui test test-all test-worker lint format eval redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users demo-retrieval
+.PHONY: help setup up up-all down run worker ui test test-all test-worker lint format eval redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users demo-retrieval ask demo-answers
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -68,6 +68,12 @@ seed-users: migrate ## Create the demo users (hr_manager, staff_member); safe to
 
 demo-retrieval: ## Same 5 questions as hr_manager and staff_member, plus a follow-up and a cache hit
 	$(UV) run python scripts/demo_retrieval.py
+
+ask: ## Ask one question, answer streamed with sources: make ask Q="..." USER=staff_member
+	@$(UV) run python scripts/ask.py --user "$${SEARCH_USER:-hr_manager}" "$$Q"
+
+demo-answers: ## Eight questions answered with citations (two the documents can't answer)
+	$(UV) run python scripts/demo_answers.py
 
 documents: ## Show every stored document and its status
 	$(UV) run python scripts/ingest_folder.py --list

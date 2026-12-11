@@ -172,6 +172,25 @@ class Settings(BaseSettings):
     llm_timeout_seconds: float = 60.0
     llm_retries: int = 2
     llm_keep_alive: str = "10m"  # how long Ollama keeps the model in memory after a call
+    llm_max_tokens: int = 700  # longest reply Ollama may write (num_predict)
+
+    # --- Answers with citations (Step 4) ---
+    answer_prompt: str = "answer_v1"  # file in prompts/ (without .yaml)
+    # A sentence is kept only if it cites at least one real passage [S#] and that passage
+    # supports it: every number and capitalised name in the sentence appears in a cited passage
+    # (or in the question), and at least this share of its content words (compared by their
+    # first `citation_stem_chars` letters, so "closed" matches "closure") do too.
+    citation_overlap_check: bool = True
+    citation_min_word_overlap: float = 0.5
+    citation_stem_chars: int = 4
+    # Fewer supported sentences than this → the whole answer becomes the polite refusal.
+    # Nothing is streamed until this many sentences have passed the check.
+    answer_min_supported_sentences: int = 1
+    source_snippet_chars: int = 300
+    source_file_url: str = "/documents/{doc_id}/file"  # link to the original file in sources[]
+    # Browser-viewable streamed answers at /dev/ask?q=...&user=... (no login: development only,
+    # switched off automatically when app_env is not "development"; Step 5 adds /api/v1/chat).
+    dev_ask_enabled: bool = True
 
     # --- Prompts ---
     prompts_dir: Path = Path("prompts")

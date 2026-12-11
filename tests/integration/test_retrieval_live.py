@@ -8,7 +8,6 @@ import pytest
 from sqlalchemy import update
 
 from app.core.access import AccessDenied, AccessScope, load_scope, seed_users
-from app.core.config import get_settings
 from app.core.models import DocStatus, Document, User
 from app.generation.llm import get_llm
 from app.ingestion.types import Block, ParsedDocument, Section
@@ -31,18 +30,6 @@ OFF_TOPIC = [
     "What is the address of the Paris office?",
     "What is on the canteen menu this Friday?",
 ]
-
-
-@pytest.fixture(scope="module")
-def live_settings():
-    s = get_settings().model_copy(update={
-        "retrieval_cache_prefix": f"test:{uuid.uuid4().hex[:8]}:cache:",
-        "retrieval_index_version_key": f"test:{uuid.uuid4().hex[:8]}:index_version",
-    })  # fmt: skip
-    store = VectorStore(settings=s)
-    if not store.client.collection_exists(s.qdrant_collection) or store.count() == 0:
-        pytest.skip("the sample documents are not indexed (run `make ingest`)")
-    return s
 
 
 async def make_retriever(s, redis=None) -> Retriever:

@@ -1,4 +1,5 @@
-"""Document routes: upload a file or web page, list documents, preview text, job status.
+"""Document routes: upload a file or web page, list documents, preview text, original file,
+job status.
 
 Uploads are only stored and queued here; the background worker does the processing.
 (Login and role checks on these routes arrive in Step 5.)
@@ -7,7 +8,7 @@ Uploads are only stored and queued here; the background worker does the processi
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from fastapi.responses import PlainTextResponse
+from fastapi.responses import FileResponse, PlainTextResponse
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -182,6 +183,23 @@ async def preview_document(
     if len(text) > settings.preview_max_chars:
         text = text[: settings.preview_max_chars] + "\n\n[... preview cut short ...]"
     return text
+
+
+@router.get("/documents/{document_id}/file")
+async def download_document(
+    document_id: uuid.UUID,
+    session: AsyncSession = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> FileResponse:
+    """The original uploaded file (answers link their sources here)."""
+    doc = await _get_doc(session, document_id)
+    if not doc.storage_path:
+        raise HTTPException(404, "the original file is not stored")
+    root = settings.upload_dir.resolve()
+    path = (root / doc.storage_path).resolve()
+    if not path.is_relative_to(root) or not path.is_file():
+        raise HTTPException(404, "the original file is not stored")
+    return FileResponse(path, filename=doc.filename, content_disposition_type="inline")
 
 
 @router.get("/jobs/{job_id}")

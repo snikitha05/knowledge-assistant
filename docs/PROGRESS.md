@@ -1,6 +1,6 @@
 # Progress
 
-**Current status:** Step 3 complete. Next: **Step 4: answers with citations**.
+**Current status:** Step 4 complete. Next: **Step 5: REST API and chat screen**.
 
 ## Checklist
 - [x] Setup: tools installed, models chosen, git initialised, plan written (2026-12-11)
@@ -8,7 +8,7 @@
 - [x] Step 1: Document ingestion (Docling, Tesseract OCR, pandas, worker, skip unchanged, department and access) (2026-12-11)
 - [x] Step 2: Chunking by section, bge-m3 embeddings, Qdrant dense + sparse with access tags (2026-12-11)
 - [x] Step 3: Retrieval (follow-up rewrite, hybrid search, re-ranking, permission filters, cut-off, cache) (2026-12-11)
-- [ ] Step 4: Answers with [S1] citations, citation checker, polite refusals
+- [x] Step 4: Answers with [S1] citations, citation checker, polite refusals (2026-12-11)
 - [ ] Step 5: REST API and Chainlit chat screen (sources, thumbs up/down, login with roles)
 - [ ] Step 6: Guardrails (prompt injection, PII masking, toxicity, topic limits, rate limits, red-team tests)
 - [ ] Step 7: Monitoring (Langfuse, OpenTelemetry, Prometheus, Grafana dashboards and alerts)
@@ -94,3 +94,14 @@
   - Started Docker services (`make up`, all healthy) and the API (`make run`, http://localhost:8000). `/ready`: qdrant, postgres, redis, ollama all ok.
   - `make test-all`: 315 passed, 1 skipped (OCR on the Mac) in unit + integration; 27 passed in the worker container. Lint clean.
   - Ready to start Step 4.
+
+- **2026-12-11, Step 4 done (answers with citations):**
+  - Prompt `prompts/answer_v1.yaml` (name `answer`, version 1; file name as requested instead of PLAN's `answer.yaml`). Passages are numbered `[S1]…[Sn]` with file, heading and page. Every sentence must carry a marker; full sentences, no bare "16 weeks". The YAML also holds the user-facing `refusal`, the model's `not_found` sentence and the `unavailable` message. The prompt loader now fills placeholders in the system text too and keeps extra text fields (`Prompt.extras`).
+  - `app/generation/llm.py`: `stream_chat` (Ollama streaming, thinking off, `<think>` text never passed on, retries only before the first word, a stream that breaks off part-way raises instead of restarting). `llm_max_tokens` = 700.
+  - `app/generation/citations.py`: splits the reply into sentences/bullet lines (abbreviations like "ext." and "e.g.", decimals and web addresses don't split; a streamed sentence waits until any trailing `[S#]` has arrived). Per sentence: markers to missing passages are removed (`[S2, S9]` → `[S2]`); no valid marker → removed; **support check**: every number and every capitalised name must appear in a cited passage (numbers from the question may be restated: "a £25,000 purchase"), and ≥ 50% of content words (first 4 letters, so "closed" ≈ "closure"). "Not found" sentences ("I couldn't find…", "there is no data for 2025") are never counted as facts, even with a marker. A lead-in ending in ":" is shown only before a supported bullet. Fewer than `answer_min_supported_sentences` (1) supported → the polite refusal.
+  - `app/generation/answer.py` (`Answerer`): retrieval (Step 3) → no passages = refusal without calling the model → stream → each sentence checked **before** its words are streamed (a removed sentence is never shown) → `done` event with answer, `sources[]` (only cited passages: id S#, title, file, heading path, page, snippet, link `/documents/{id}/file`, score), removed sentences with reasons, raw reply, prompt tag, timings.
+  - New routes: `GET /documents/{id}/file` (original file, path checked to stay inside `data/uploads`), and a development-only streaming page `GET /dev/ask?q=…&user=…` (plain text, or `format=sse`). It has no login, so it only exists when `app_env=development`; Step 5 brings `/api/v1/chat` with JWT. `/documents/*` routes still have no login either (Step 5).
+  - Commands: `make ask Q="…" USER=…`, `make demo-answers`.
+  - **Check on all 25 README questions (hr_manager):** 20/20 answerable questions correct and cited, 0 correct sentences removed; 5/5 unanswerable ones refused (4 by the retrieval cut-off, "sales bonus 2025" by the citation check after the model said it wasn't in the documents). Two calibration fixes came from this run: "£25,000" from the question was flagged as an unsupported number, and "closed" vs "closure" failed the word match (stems shortened from 5 to 4 letters, with the stricter name check added to compensate).
+  - Speed: about 4–7 s per answer once the models are loaded (retrieval ~1.5–3 s, qwen3 first word ~1 s).
+  - Tests: 350 unit (incl. 39 citation-checker tests: marker forms, streamed vs whole splitting at several piece sizes, invalid/missing citations, wrong numbers, invented names, wrong passage cited, uncited answers refused, lead-ins; 25 answer tests: word-by-word streaming, removed sentences never streamed, refusal without calling the model, model failure, staff_member never gets a salary answer, the routes), 36 integration (incl. 7 live answer tests on qwen3), 27 in the worker container.

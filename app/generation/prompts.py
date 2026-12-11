@@ -1,6 +1,6 @@
 """Load prompts from `prompts/*.yaml` (CLAUDE.md rule 3). Every prompt must have a `version`."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
@@ -19,6 +19,8 @@ class Prompt:
     version: int
     system: str
     user: str
+    # Other text fields of the YAML file (e.g. the answer prompt's `refusal` message).
+    extras: dict[str, str] = field(default_factory=dict)
 
     @property
     def tag(self) -> str:
@@ -26,12 +28,13 @@ class Prompt:
         return f"{self.name}@{self.version}"
 
     def render(self, **values: str) -> list[dict[str, str]]:
-        """Chat messages with `{placeholders}` in the user template filled in."""
+        """Chat messages with `{placeholders}` in the system and user templates filled in."""
         try:
+            system = self.system.format(**values)
             user = self.user.format(**values)
         except KeyError as exc:
             raise PromptError(f"prompt '{self.name}' needs a value for {exc}") from exc
-        return [{"role": "system", "content": self.system.strip()},
+        return [{"role": "system", "content": system.strip()},
                 {"role": "user", "content": user.strip()}]  # fmt: skip
 
 
@@ -44,8 +47,11 @@ def parse_prompt(data: dict, name: str) -> Prompt:
     for key in ("system", "user"):
         if not isinstance(data.get(key), str) or not data[key].strip():
             raise PromptError(f"prompt '{name}' needs a non-empty `{key}`")
+    extras = {k: str(v).strip() for k, v in data.items()
+              if k not in {"name", "version", "description", "system", "user"}
+              and isinstance(v, str | int | float)}  # fmt: skip
     return Prompt(name=data.get("name", name), version=version, system=data["system"],
-                  user=data["user"])  # fmt: skip
+                  user=data["user"], extras=extras)  # fmt: skip
 
 
 @lru_cache
