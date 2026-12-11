@@ -43,3 +43,13 @@ def test_worker_image_has_tesseract_and_compose_reaches_services():
     env = SERVICES["worker"]["environment"]
     assert env["POSTGRES_HOST"] == "postgres" and env["REDIS_HOST"] == "redis"
     assert "./data/uploads:/app/data/uploads" in SERVICES["worker"]["volumes"]
+
+
+def test_langfuse_web_has_the_heap_it_needs():
+    """With a 768 MB heap, langfuse-web ran out of memory and restarted in a loop whenever a
+    score was sent or a page opened (measured use: ~1.0 GB). The heap must stay ≥ 1280 MB, and
+    the container needs room above the heap for Node itself (~0.4 GB)."""
+    web = SERVICES["langfuse-web"]
+    heap = int(web["environment"]["NODE_OPTIONS"].split("--max-old-space-size=")[1].split()[0])
+    assert heap >= 1280
+    assert _to_mb(web["mem_limit"]) >= heap + 400

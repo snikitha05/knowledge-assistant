@@ -7,13 +7,14 @@ name: knowledge-assistant
 # Containers reach it at http://host.docker.internal:11434 (setting OLLAMA_DOCKER_BASE_URL).
 #
 # Memory limits (mem_limit) keep Docker small on a 16 GB Mac:
-#   default services  ~4.5 GB cap  (worker 2g, qdrant 1g, postgres 512m, prometheus 512m,
+#   default services  ~4.0 GB cap  (worker 2g, qdrant 640m, postgres 512m, prometheus 384m,
 #                                   redis 256m, grafana 256m)
-#   + observability   ~3.5 GB cap (clickhouse 1.5g, langfuse-web 1.25g, langfuse-worker 512m, minio 256m)
+#   + observability   ~4.0 GB cap (clickhouse 1.5g, langfuse-web 1.75g, langfuse-worker 512m, minio 256m)
+#   = 8.0 GB, Docker Desktop's whole allotment.
 
 services:
   qdrant:
-    mem_limit: 1g
+    mem_limit: 640m  # ~300 MB used with the sample documents; raise for large collections
     image: qdrant/qdrant:v1.15.4
     restart: unless-stopped
     ports:
@@ -67,7 +68,7 @@ services:
       retries: 10
 
   prometheus:
-    mem_limit: 512m
+    mem_limit: 384m  # ~90 MB used
     image: prom/prometheus:v3.5.0
     restart: unless-stopped
     command:
@@ -241,14 +242,16 @@ services:
   langfuse-web:
     <<: *langfuse
     image: langfuse/langfuse:3
-    mem_limit: 1280m
+    # Measured (Step 7 fix): ~1.0 GB in use, idle or busy. With a 768 MB heap it ran out of heap and
+    # restarted in a loop ("site unreachable") whenever a score was sent or a page opened.
+    mem_limit: 1792m
     ports:
       - "127.0.0.1:3001:3000"
     depends_on:
       <<: *langfuse-deps
     environment:
       <<: *langfuse-env
-      NODE_OPTIONS: --max-old-space-size=768  # the web app needs more heap than the worker
+      NODE_OPTIONS: --max-old-space-size=1280  # heap; the container needs ~0.4 GB more
 
 volumes:
   worker_models:

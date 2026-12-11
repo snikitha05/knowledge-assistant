@@ -5,7 +5,7 @@ UV := uv
 LLM_MODEL ?= qwen3:8b
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up up-all down run worker ui test test-all test-worker lint format eval redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users create-user demo-retrieval ask demo-answers dashboards demo-monitoring logins metrics
+.PHONY: help setup up up-all langfuse-off down run worker ui test test-all test-worker lint format eval redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users create-user demo-retrieval ask demo-answers dashboards demo-monitoring logins metrics
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -21,6 +21,9 @@ up: ## Start Qdrant, Postgres, Redis, Prometheus, Grafana and the ingestion work
 up-all: ## Also start Langfuse (observability profile)
 	$(COMPOSE) --profile observability up -d --build
 	@$(MAKE) --no-print-directory wait
+
+langfuse-off: ## Stop only Langfuse (frees ~3 GB; traces are kept, `make up-all` starts it again)
+	$(COMPOSE) stop langfuse-web langfuse-worker clickhouse minio
 
 down: ## Stop all Docker services (data is kept)
 	$(COMPOSE) --profile observability down
