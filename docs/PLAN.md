@@ -207,13 +207,13 @@ Containers reach it at `http://host.docker.internal:11434`. Development compose 
 **Goal:** measure quality with numbers, and block bad changes.
 
 **What gets built**
-- `eval/golden_set.yaml`: 40+ questions over the sample documents with expected answer, expected source document(s), user role, and type (factual, table lookup, multi-doc, follow-up, unanswerable, permission-denied).
-- `eval/run.py`: runs the pipeline and computes **Ragas** faithfulness, answer correctness and context recall (judge = local Ollama model), plus custom **citation accuracy** (cited sources ∈ expected and support the claim) and **refusal accuracy** (refuses exactly when it should).
-- Scorecard: `eval/results/scorecard.md` and `.html`, compared with the previous run.
-- **Quality gate:** thresholds in config (e.g. faithfulness ≥ 0.85, refusal accuracy ≥ 0.9). `make eval` exits non-zero on failure. It is used in CI.
+- `eval/golden.jsonl`: about 150 questions over the sample documents (factual, table lookup, multi-step incl. follow-ups, comparison, 20% the documents cannot answer, permission tests), each with expected answer, expected source document(s), user and key facts. 50 are marked for the quick run.
+- `eval/run.py`: runs each question through the same steps as the chat and computes search quality (**recall@5, MRR**), **Ragas** faithfulness and answer correctness (judge = local Ollama model), **citation accuracy** (cited sources ∈ expected), **refusal accuracy** (refuses exactly when it should), permission leaks, speed and cost.
+- Scorecard printed, and saved as `scorecard.md` / `.html` in `eval/reports/<run>/`, compared with the last saved baseline of the same subset.
+- **Quality gate:** limits in config (a gated metric may not drop more than 2 points; floors such as faithfulness ≥ 85 and refusal accuracy ≥ 90; zero permission leaks). `make eval` (50 questions) / `make eval-full` (all) exit non-zero on failure. Used in CI.
 
 **Done when**
-- [ ] `make eval` produces a scorecard page Claude opens for you, with every metric and a clear **PASS** or **FAIL**.
+- [x] `make eval` produces a scorecard page Claude opens for you, with every metric and a clear **PASS** or **FAIL**.
 
 ## Step 9: Prompt optimisation
 **Goal:** improve quality systematically and keep only real gains.

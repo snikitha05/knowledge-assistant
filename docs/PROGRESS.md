@@ -1,6 +1,6 @@
 # Progress
 
-**Current status:** Step 8 in progress (golden set and evaluator done; first run next).
+**Current status:** Step 8 complete. Next: **Step 9: Prompt optimisation**.
 
 ## Checklist
 - [x] Setup: tools installed, models chosen, git initialised, plan written (2026-12-11)
@@ -12,9 +12,10 @@
 - [x] Step 5: REST API and Chainlit chat screen (sources, thumbs up/down, login with roles) (2026-12-11)
 - [x] Step 6: Guardrails (prompt injection, PII masking, toxicity, topic limits, rate limits, red-team tests) (2026-12-11)
 - [x] Step 7: Monitoring (Langfuse, OpenTelemetry, Prometheus, Grafana dashboards and alerts) (2026-12-12)
-- [ ] Step 8: Automated evaluation (golden set, Ragas metrics, scorecard, quality gate)
+- [x] Step 8: Automated evaluation (golden set, Ragas metrics, scorecard, quality gate) (2026-12-12)
   - [x] 8a: `eval/golden.jsonl`, 150 questions (2026-12-12)
   - [x] 8b: `make eval` / `make eval-full` / `make eval-accept`: Ragas judge, scorecard, quality gate (2026-12-12)
+  - [x] 8c: first run (50 quick questions) = baseline `eval/reports/baseline_quick.json` (2026-12-12)
 - [ ] Step 9: Prompt optimisation (versioned prompts, promptfoo, DSPy, settings sweep)
 - [ ] Step 10: Deployment (production Dockerfiles, CI/CD, HTTPS cloud server, backups, runbooks)
 
@@ -160,3 +161,20 @@
   - **Fix:** heap 1280 MB (`NODE_OPTIONS`), container 1.75 GB. To keep all caps within Docker's 8 GB: qdrant 1g → 640m (uses ~300 MB), prometheus 512m → 384m (uses ~90 MB). New unit test keeps the heap ≥ 1280 MB with ≥ 400 MB above it. New `make langfuse-off`.
   - **Checked:** asked "What is the mileage rate…" through the API and gave it a thumbs down with a comment; the `user_feedback = 0` score and comment appeared on its trace in Langfuse. Under the same load again for 4 minutes: 0 restarts, 0 heap crashes, peak 1.15 GB of 1.75 GB; 239 of 240 health checks OK (one took over 2 s while the model was writing and the Mac was swapping).
   - **Memory on this 16 GB Mac (with qwen3:8b kept):** everything at once uses ≈ 18 GB (Docker VM 8.2, API 4.3, qwen3:8b 5.6 when loaded, chat screen 0.1) before macOS, browser and editor; macOS had 9.3 GB in swap. It works, but slowly at times. Comfortable on this Mac: run Langfuse only when looking at traces (`make up-all` … `make langfuse-off`); Docker Desktop's allotment could then be lowered to ~5 GB. Grafana/Prometheus monitoring keeps working without Langfuse.
+- **2026-12-12, Step 8 (evaluation):** `eval/golden.jsonl` has 150 questions (40 factual, 30 table, 20 multi-step incl.
+  3 follow-ups, 20 comparison, 30 unanswerable = 20%, 10 permission tests as `staff_member`); 50 marked `quick`. Ragas 0.4.4
+  (own `eval` dependency group) with qwen3:8b as judge through Ollama's `/v1` endpoint, thinking off. Answer correctness
+  uses facts only (weights [1, 0]); expected answers were trimmed to what each question asks, because extra details
+  lowered the score of short correct answers. Gate: a gated metric may drop at most 2 points vs the subset's baseline;
+  floors faithfulness ≥ 85 and refusal accuracy ≥ 90; 0 permission leaks; p95 time at most 50% slower (local timings
+  vary with memory pressure; the API and chat screen were running during the first run).
+  **First run, 50 questions, PASS (baseline):** recall@5 95.9, MRR 95.9, faithfulness 90.5, answer correctness 77.3,
+  citation accuracy 97.4, refusal accuracy 92 (correct refusals 84.6, answered 94.6), 0 permission leaks, 0 judge failures;
+  median 5.8 s per answer, p95 17.3 s, first word 1.7 s; ~670 tokens per question, £0. Answering took 7 min, judging about
+  35 min. Weakest areas: multi-step (correctness 46) and comparison (57) questions: answers are often short and miss a
+  step (e.g. "London is higher than Manchester" without the £60 difference). Two missed refusals: "public holidays in
+  2026" was answered with the 2027 dates relabelled as 2026 (a real error that got past the citation check), and "IT's Q4
+  2026 budget" was answered from the Q3 report's remark. Two wrong refusals: 6-years-of-service leave (needs a sum; the
+  citation check removed every sentence) and "most/fewest desks" as staff_member (no passage passed the re-ranker cut-off).
+  Judge noise: multi-02 ("company pays 5%") is correct but got faithfulness 0. These are inputs for Step 9.
+
