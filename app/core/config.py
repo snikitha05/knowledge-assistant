@@ -151,11 +151,13 @@ class Settings(BaseSettings):
     # --- Retrieval (Step 3): rewrite → filtered hybrid search → re-rank → cut-off → cache ---
     retrieval_candidates: int = 20  # passages from hybrid search handed to the re-ranker
     rerank_top_k: int = 5  # passages kept after re-ranking
-    # Re-ranker score (0..1) below which a passage is dropped. Calibrated on the 25 README
-    # questions: the best passage of every answerable one scores >= 0.066 (lowest: "which
-    # laptop do developers get"), clearly off-topic ones <= 0.04 (CEO colour 0.002, share price
-    # 0.040). Re-tuned in Step 9's settings sweep.
-    rerank_min_score: float = 0.05
+    # Re-ranker score (0..1) below which a passage is dropped. Step 3 set 0.05 from the README
+    # questions; Step 9's sweep over all 150 golden questions (eval/sweep.py) showed 0.05 left
+    # 6 answerable questions with no passage (table comparisons such as "which office has the
+    # most desks" score 0.0085) and gave the model ~1.1 passages on average. With answer prompt
+    # v2 and the stricter citation check the model refuses 35/40 unanswerable questions itself
+    # even with no cut-off, so the cut-off now only drops clearly unrelated passages.
+    rerank_min_score: float = 0.005
     reranker_device: str = "auto"  # auto (mps → cuda → cpu), mps, cuda or cpu
     reranker_fp16: bool = True
     reranker_batch_size: int = 8
@@ -175,7 +177,8 @@ class Settings(BaseSettings):
     llm_max_tokens: int = 700  # longest reply Ollama may write (num_predict)
 
     # --- Answers with citations (Step 4) ---
-    answer_prompt: str = "answer_v1"  # file in prompts/ (without .yaml)
+    answer_prompt: str = "answer_v4"  # file in prompts/ (without .yaml)
+    rewrite_prompt: str = "rewrite_v2"  # follow-up rewrite prompt (prompts/rewrite_v*.yaml)
     # A sentence is kept only if it cites at least one real passage [S#] and that passage
     # supports it: every number and capitalised name in the sentence appears in a cited passage
     # (or in the question), and at least this share of its content words (compared by their
@@ -183,6 +186,18 @@ class Settings(BaseSettings):
     citation_overlap_check: bool = True
     citation_min_word_overlap: float = 0.5
     citation_stem_chars: int = 4
+    # Step 9: a number worked out in one step (+, -, ×, ÷, × n / 100) from numbers in the cited
+    # passages, the question or earlier supported sentences is supported (sums, differences,
+    # "10,000 miles at 45p"). The pool is capped so a long table can't make every number "fit".
+    citation_allow_arithmetic: bool = True
+    # In a multiplication or division, one of the two numbers may be taken straight from the
+    # cited passage (the other must be written out): "6 full years give 3 extra days" (6 ÷ 2,
+    # "every 2 full years" only in the passage). Sums and differences need both written out.
+    citation_arithmetic_passage_operand: bool = True
+    citation_arithmetic_pool: int = 200
+    # Step 9: years and quarters ("2026", "Q4 2026") must be in a cited passage itself, not only
+    # in the question (stops a 2027 calendar being relabelled as 2026).
+    citation_strict_periods: bool = True
     # Fewer supported sentences than this → the whole answer becomes the polite refusal.
     # Nothing is streamed until this many sentences have passed the check.
     answer_min_supported_sentences: int = 1
@@ -506,6 +521,26 @@ class Settings(BaseSettings):
     # Ragas answer correctness = [factual overlap weight, wording-similarity weight]. Similarity
     # needs an embedding model and rewards answers that merely sound alike, so it is off.
     eval_correctness_weights: list[float] = [1.0, 0.0]
+    # How answer correctness is judged (Step 9): "points" = share of the expected answer's key
+    # points (eval_points_path, written once by eval/points.py and reviewed) that the answer
+    # states, extra true details not penalised; "ragas" = Ragas AnswerCorrectness (above). Step 9
+    # found Ragas gave correct answers 0.5 (e.g. the Dublin address, the 2027 closure days).
+    eval_correctness_method: str = "points"
+    eval_points_path: Path = Path("eval/answer_points.json")
+    eval_points_prompt: str = "judge_points"  # prompts/judge_points.yaml
+    eval_correctness_prompt: str = "judge_correctness"  # prompts/judge_correctness.yaml
+    eval_weak_threshold: float = 0.8  # --failed-from: a score below this counts as weak
+    # Settings sweep (Step 9, eval/sweep.py): every combination is replayed offline from one wide
+    # search per chunk size (the best `sweep_max_candidates` passages, all re-ranked).
+    sweep_chunk_sizes: list[int] = [250, 400, 600, 900]
+    sweep_max_candidates: int = 40
+    sweep_candidates: list[int] = [10, 20, 30, 40]
+    sweep_top_k: list[int] = [3, 4, 5, 6, 8]
+    # DSPy few-shot optimisation (Step 9, eval/dspy_optimize.py): trains on the golden questions
+    # outside the quick set, scores on the quick set.
+    dspy_train_size: int = 40  # training questions tried while looking for good examples
+    dspy_max_demos: int = 3  # worked examples kept in the optimised prompt
+    sweep_cutoffs: list[float] = [0.0, 0.01, 0.02, 0.03, 0.04, 0.05, 0.07, 0.1, 0.15]
     # Quality gate: compared with the saved baseline of the same subset (0-100 scale).
     eval_gated_metrics: list[str] = [
         "recall_at_k", "mrr", "faithfulness", "answer_correctness", "citation_accuracy",

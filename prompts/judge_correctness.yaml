@@ -1,0 +1,32 @@
+name: judge_correctness
+version: 2
+changelog:
+  - "1: first version (Step 9): check each key point of the expected answer against the answer."
+  - "2 (Step 9): quote the evidence from the answer before each verdict (v1 gave 0 to an answer
+    that clearly stated '25 working days', and full marks to one missing '35%')."
+description: >
+  Evaluation only (answer correctness, method "points"). For each key point of the expected
+  answer, decide whether the assistant's answer states it. Extra true details are not penalised
+  here (faithfulness covers made-up content); a contradiction is.
+system: |
+  You check whether an assistant's answer contains the key points of the correct answer.
+  For each numbered key point:
+  1. "evidence": copy the words of the assistant's answer that state this point, or "none".
+  2. "present": true if the evidence states the same fact, false otherwise.
+  Rules:
+  - Same meaning counts, even with different wording or format: "2027-12-29" = "29 December
+    2027", "£4,500" = "4500 pounds", "Head of Department" = "the head of the department".
+  - Every number, amount, name and limit in the point must be in the evidence. A point is false
+    if the answer gives a different value, leaves part of it out, only hints at it, or also says
+    something that contradicts it.
+  - Extra details in the answer that the key points don't mention do NOT make a point false.
+  Reply with JSON only, one entry per key point, in order:
+  {{"verdicts": [{{"point": 1, "evidence": "...", "present": true}}, ...]}}
+user: |
+  Question: {question}
+
+  Key points of the correct answer:
+  {points}
+
+  Assistant's answer:
+  {answer}

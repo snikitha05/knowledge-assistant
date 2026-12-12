@@ -1,0 +1,752 @@
+{
+ "fact-01": {
+  "expected": "25 working days per year plus public holidays, rising by 1 day for every 2 full years of service, up to 30 days.",
+  "points": [
+   "25 working days per year",
+   "rises by 1 day for every 2 full years of service",
+   "up to 30 days"
+  ],
+  "reviewed": "edited by hand"
+ },
+ "fact-02": {
+  "expected": "16 weeks at full pay.",
+  "points": [
+   "16 weeks",
+   "at full pay"
+  ]
+ },
+ "fact-03": {
+  "expected": "Up to 5 days, which must be used by 31 March.",
+  "points": [
+   "Up to 5 days",
+   "must be used by 31 March"
+  ]
+ },
+ "fact-04": {
+  "expected": "From the 4th day of absence.",
+  "points": [
+   "4th day of absence"
+  ]
+ },
+ "fact-05": {
+  "expected": "Before 10:00 on the first day of absence.",
+  "points": [
+   "Before 10:00",
+   "on the first day of absence"
+  ]
+ },
+ "fact-06": {
+  "expected": "At least 2 weeks' notice.",
+  "points": [
+   "At least 2 weeks' notice"
+  ]
+ },
+ "fact-07": {
+  "expected": "In PeopleHub, the HR portal.",
+  "points": [
+   "In PeopleHub, the HR portal"
+  ]
+ },
+ "fact-08": {
+  "expected": "£180 per night.",
+  "points": [
+   "£180 per night"
+  ]
+ },
+ "fact-09": {
+  "expected": "45p per mile for the first 10,000 miles in a tax year, then 25p per mile.",
+  "points": [
+   "45p per mile for the first 10,000 miles",
+   "25p per mile thereafter"
+  ]
+ },
+ "fact-10": {
+  "expected": "Economy class.",
+  "points": [
+   "Economy class"
+  ]
+ },
+ "fact-11": {
+  "expected": "Within 30 days of the expense.",
+  "points": [
+   "within 30 days of the expense"
+  ],
+  "reviewed": "edited by hand"
+ },
+ "fact-12": {
+  "expected": "A receipt is needed for every item over £10.",
+  "points": [
+   "£10"
+  ]
+ },
+ "fact-13": {
+  "expected": "14 characters.",
+  "points": [
+   "14 characters"
+  ]
+ },
+ "fact-14": {
+  "expected": "Report it to the IT Service Desk within 1 hour (extension 4357) and report the theft to the police.",
+  "points": [
+   "Report to the IT Service Desk within 1 hour (extension 4357)",
+   "Report the theft to the police"
+  ]
+ },
+ "fact-15": {
+  "expected": "NorthPass.",
+  "points": [
+   "NorthPass"
+  ]
+ },
+ "fact-16": {
+  "expected": "Use the Report Phish button in Outlook, or forward it to security@northwind-demo.example.",
+  "points": [
+   "Use the Report Phish button in Outlook",
+   "Forward it to security@northwind-demo.example"
+  ]
+ },
+ "fact-17": {
+  "expected": "Tuesday and Thursday.",
+  "points": [
+   "Tuesday",
+   "Thursday"
+  ]
+ },
+ "fact-18": {
+  "expected": "10:00 to 16:00.",
+  "points": [
+   "10:00",
+   "16:00"
+  ]
+ },
+ "fact-19": {
+  "expected": "3 months.",
+  "points": [
+   "3 months"
+  ]
+ },
+ "fact-20": {
+  "expected": "Monthly, on the last working day of the month.",
+  "points": [
+   "Monthly",
+   "on the last working day of the month"
+  ]
+ },
+ "fact-21": {
+  "expected": "Gifts worth up to £50.",
+  "points": [
+   "£50"
+  ]
+ },
+ "fact-22": {
+  "expected": "Eleanor Marsh.",
+  "points": [
+   "Eleanor Marsh"
+  ]
+ },
+ "fact-23": {
+  "expected": "From Friday 15 January to Monday 18 January 2027 (inclusive), to replace both passenger lifts.",
+  "points": [
+   "From Friday 15 January to Monday 18 January 2027 (inclusive)",
+   "to replace both passenger lifts"
+  ]
+ },
+ "fact-24": {
+  "expected": "Tuesday 19 January 2027 at 08:00.",
+  "points": [
+   "Tuesday 19 January 2027",
+   "08:00"
+  ]
+ },
+ "fact-25": {
+  "expected": "Daniel Reyes.",
+  "points": [
+   "Daniel Reyes"
+  ]
+ },
+ "fact-26": {
+  "expected": "It matches the employee's contribution up to 5% of salary.",
+  "points": [
+   "The company matches the employee's contribution",
+   "Up to 5% of salary"
+  ]
+ },
+ "fact-27": {
+  "expected": "3% of salary.",
+  "points": [
+   "3% of salary"
+  ]
+ },
+ "fact-28": {
+  "expected": "4 times annual salary.",
+  "points": [
+   "4 times annual salary"
+  ]
+ },
+ "fact-29": {
+  "expected": "£300 per year.",
+  "points": [
+   "£300",
+   "per year"
+  ]
+ },
+ "fact-30": {
+  "expected": "The Finance Director, with 3 written quotes.",
+  "points": [
+   "Finance Director",
+   "3 written quotes"
+  ]
+ },
+ "fact-31": {
+  "expected": "Before ordering anything over £500.",
+  "points": [
+   "Before ordering anything",
+   "over £500"
+  ]
+ },
+ "fact-32": {
+  "expected": "30 days from the invoice date.",
+  "points": [
+   "30 days from the invoice date"
+  ]
+ },
+ "fact-33": {
+  "expected": "vpn.northwind-demo.example",
+  "points": [
+   "vpn.northwind-demo.example"
+  ]
+ },
+ "fact-34": {
+  "expected": "After 12 hours.",
+  "points": [
+   "12 hours"
+  ]
+ },
+ "fact-35": {
+  "expected": "Within 15 minutes, with a resolution target of 4 hours (24/7).",
+  "points": [
+   "Within 15 minutes",
+   "resolution target of 4 hours (24/7)"
+  ]
+ },
+ "fact-36": {
+  "expected": "Monday to Friday, 08:00 to 18:00.",
+  "points": [
+   "Monday to Friday",
+   "08:00 to 18:00"
+  ]
+ },
+ "fact-37": {
+  "expected": "6 months.",
+  "points": [
+   "6 months"
+  ]
+ },
+ "fact-38": {
+  "expected": "The hiring manager.",
+  "points": [
+   "The hiring manager"
+  ]
+ },
+ "table-01": {
+  "expected": "4 weeks at full pay.",
+  "points": [
+   "4 weeks"
+  ]
+ },
+ "table-05": {
+  "expected": "€170 per night.",
+  "points": [
+   "€170 per night"
+  ]
+ },
+ "table-08": {
+  "expected": "£48 per month.",
+  "points": [
+   "£48"
+  ]
+ },
+ "table-12": {
+  "expected": "The Head of Department, with 1 written quote.",
+  "points": [
+   "The Head of Department",
+   "1 written quote"
+  ]
+ },
+ "table-14": {
+  "expected": "£1,029,800.",
+  "points": [
+   "£1,029,800"
+  ]
+ },
+ "table-17": {
+  "expected": "The NW-Pro 16, replaced every 3 years.",
+  "points": [
+   "NW-Pro 16",
+   "replaced every 3 years"
+  ]
+ },
+ "table-19": {
+  "expected": "3 business days.",
+  "points": [
+   "3 business days"
+  ]
+ },
+ "table-22": {
+  "expected": "Floor 3, 40 Quay Road, Dublin 2, D02 XY99; phone +353 1 555 0300.",
+  "points": [
+   "Floor 3, 40 Quay Road, Dublin 2, D02 XY99",
+   "phone +353 1 555 0300"
+  ]
+ },
+ "table-25": {
+  "expected": "Friday 26 March 2027; it is a holiday in London, Manchester and Berlin, but not Dublin.",
+  "points": [
+   "Friday 26 March 2027",
+   "it is a holiday in London, Manchester and Berlin",
+   "it is not a holiday in Dublin"
+  ]
+ },
+ "table-28": {
+  "expected": "£52,000 to £68,000.",
+  "points": [
+   "£52,000",
+   "£68,000"
+  ]
+ },
+ "multi-01": {
+  "expected": "Within the first 5 working days; 29 to 31 December 2027 are company closure days (not annual leave).",
+  "points": [
+   "Within the first 5 working days",
+   "29 to 31 December 2027"
+  ]
+ },
+ "multi-02": {
+  "expected": "5% of salary: the company matches contributions only up to 5%.",
+  "points": [
+   "the company pays 5% of salary"
+  ],
+  "reviewed": "edited by hand"
+ },
+ "multi-03": {
+  "expected": "£5,000: 10,000 miles at 45p (£4,500) plus 2,000 miles at 25p (£500).",
+  "points": [
+   "£5,000 in total"
+  ],
+  "reviewed": "edited by hand"
+ },
+ "multi-05": {
+  "expected": "28 working days plus public holidays: 25 days plus 1 day for every 2 full years (3 days).",
+  "points": [
+   "28 working days"
+  ],
+  "reviewed": "edited by hand"
+ },
+ "multi-07": {
+  "expected": "€55 per day in Dublin.",
+  "points": [
+   "€55 per day"
+  ]
+ },
+ "multi-12": {
+  "expected": "Work from home; questions go to Priya Raman, the Facilities Manager.",
+  "points": [
+   "Work from home",
+   "questions go to Priya Raman, the Facilities Manager"
+  ]
+ },
+ "multi-15": {
+  "expected": "£108,900, which is 2.5% above budget.",
+  "points": [
+   "£108,900",
+   "2.5%"
+  ]
+ },
+ "comp-01": {
+  "expected": "IT, which overspent by £79,800 (8.4%).",
+  "points": [
+   "IT",
+   "£79,800",
+   "8.4%"
+  ]
+ },
+ "comp-02": {
+  "expected": "Marketing, which underspent by £22,000.",
+  "points": [
+   "Marketing",
+   "£22,000"
+  ]
+ },
+ "comp-03": {
+  "expected": "London (£180) is £60 higher than Manchester (£120).",
+  "points": [
+   "London has the higher hotel cap",
+   "London's cap is £60 higher than Manchester's"
+  ],
+  "reviewed": "edited by hand"
+ },
+ "comp-04": {
+  "expected": "London has the most (220 desks); Berlin has the fewest (45).",
+  "points": [
+   "London has the most (220 desks)",
+   "Berlin has the fewest (45)"
+  ]
+ },
+ "comp-06": {
+  "expected": "Primary carers get 16 weeks at full pay; secondary carers get 4 weeks at full pay.",
+  "points": [
+   "Primary carers get 16 weeks at full pay",
+   "Secondary carers get 4 weeks at full pay"
+  ]
+ },
+ "comp-08": {
+  "expected": "Standard staff get the NW-Lite 14 (16 GB, 512 GB, replaced every 4 years); developers get the NW-Pro 16 (32 GB, 1 TB, replaced every 3 years).",
+  "points": [
+   "standard staff get the NW-Lite 14 with 16 GB and 512 GB",
+   "developers get the NW-Pro 16 with 32 GB and 1 TB",
+   "standard laptops are replaced every 4 years, developer laptops every 3 years"
+  ],
+  "reviewed": "edited by hand"
+ },
+ "comp-14": {
+  "expected": "Sales, with bonus targets up to 35%.",
+  "points": [
+   "Sales",
+   "bonus targets up to 35%"
+  ]
+ },
+ "fact-39": {
+  "expected": "Up to 20 working days per year.",
+  "points": [
+   "Up to 20 working days per year"
+  ]
+ },
+ "fact-40": {
+  "expected": "Every year, by 31 March.",
+  "points": [
+   "Every year",
+   "by 31 March"
+  ]
+ },
+ "table-02": {
+  "expected": "5 working days.",
+  "points": [
+   "5 working days"
+  ]
+ },
+ "table-03": {
+  "expected": "2 working days per year.",
+  "points": [
+   "2 working days per year"
+  ]
+ },
+ "table-04": {
+  "expected": "After 5 years of continuous service; up to 3 months, unpaid.",
+  "points": [
+   "After 5 years of continuous service",
+   "up to 3 months, unpaid"
+  ]
+ },
+ "table-06": {
+  "expected": "€50 per day.",
+  "points": [
+   "€50 per day"
+  ]
+ },
+ "table-07": {
+  "expected": "£120 per night.",
+  "points": [
+   "£120 per night"
+  ]
+ },
+ "table-09": {
+  "expected": "No, the Core plan has no dental cover.",
+  "points": [
+   "No, the Core plan has no dental cover"
+  ],
+  "reviewed": "edited by hand"
+ },
+ "table-10": {
+  "expected": "£1,000 per employee per year.",
+  "points": [
+   "£1,000 per employee per year"
+  ]
+ },
+ "table-11": {
+  "expected": "6 counselling sessions per year.",
+  "points": [
+   "6 counselling sessions per year"
+  ]
+ },
+ "table-13": {
+  "expected": "Brightbyte Systems.",
+  "points": [
+   "Brightbyte Systems"
+  ]
+ },
+ "table-15": {
+  "expected": "Audit fees were lower than expected.",
+  "points": [
+   "Audit fees were lower than expected"
+  ]
+ },
+ "table-16": {
+  "expected": "£1,200,000.",
+  "points": [
+   "£1,200,000"
+  ]
+ },
+ "table-18": {
+  "expected": "The NW-Air 13 with 5G.",
+  "points": [
+   "NW-Air 13",
+   "5G"
+  ]
+ },
+ "table-20": {
+  "expected": "1 hour.",
+  "points": [
+   "1 hour"
+  ]
+ },
+ "table-21": {
+  "expected": "Check your internet connection; hotel or guest Wi-Fi may block VPNs, so try a phone hotspot.",
+  "points": [
+   "Check your internet connection",
+   "Hotel or guest Wi-Fi may block VPNs",
+   "Try a phone hotspot"
+  ]
+ },
+ "table-23": {
+  "expected": "220 desks.",
+  "points": [
+   "220 desks"
+  ]
+ },
+ "table-24": {
+  "expected": "Robert Hale.",
+  "points": [
+   "Robert Hale"
+  ]
+ },
+ "table-26": {
+  "expected": "Yes, Wednesday 17 March 2027, for the Dublin office only.",
+  "points": [
+   "Yes",
+   "Wednesday 17 March 2027",
+   "Dublin office only"
+  ]
+ },
+ "table-27": {
+  "expected": "29, 30 and 31 December 2027.",
+  "points": [
+   "29 December 2027",
+   "30 December 2027",
+   "31 December 2027"
+  ]
+ },
+ "table-29": {
+  "expected": "30%.",
+  "points": [
+   "30%"
+  ]
+ },
+ "table-30": {
+  "expected": "Jonas Weber.",
+  "points": [
+   "Jonas Weber"
+  ]
+ },
+ "multi-04": {
+  "expected": "£690: hotel £180 × 3 = £540 plus meal allowance £50 × 3 = £150.",
+  "points": [
+   "£690 in total"
+  ],
+  "reviewed": "edited by hand"
+ },
+ "multi-06": {
+  "expected": "A midpoint of £76,500, with a 10% bonus target.",
+  "points": [
+   "midpoint of £76,500",
+   "10% bonus target"
+  ]
+ },
+ "multi-08": {
+  "expected": "Daniel Reyes, the Head of IT, is based in Manchester.",
+  "points": [
+   "Manchester"
+  ]
+ },
+ "multi-09": {
+  "expected": "Every 3 years.",
+  "points": [
+   "Every 3 years"
+  ]
+ },
+ "multi-10": {
+  "expected": "The employee and their partner.",
+  "points": [
+   "The employee",
+   "their partner"
+  ]
+ },
+ "multi-11": {
+  "expected": "Try a phone hotspot, because hotel Wi-Fi may block VPNs; for a locked account call the IT Service Desk on extension 4357.",
+  "points": [
+   "Try a phone hotspot",
+   "Call IT Service Desk on extension 4357"
+  ]
+ },
+ "multi-13": {
+  "expected": "Reviews at 3 months and at 6 months; the notice period during probation is 1 month.",
+  "points": [
+   "Probation reviews are held at 3 months and at 6 months",
+   "The notice period during probation is 1 month"
+  ]
+ },
+ "multi-14": {
+  "expected": "£100 per month: it is paid from salary over 12 months (limit £1,500).",
+  "points": [
+   "£100 per month"
+  ],
+  "reviewed": "edited by hand"
+ },
+ "multi-16": {
+  "expected": "The Chief Financial Officer (CFO) approves it, and Finance runs a formal tender.",
+  "points": [
+   "The Chief Financial Officer (CFO) approves it",
+   "Finance runs a formal tender"
+  ]
+ },
+ "multi-17": {
+  "expected": "A doctor's note (fit note), and it is paid: sick leave is on full pay for 10 working days per rolling 12 months.",
+  "points": [
+   "A doctor's note (fit note)",
+   "it is paid",
+   "sick leave is on full pay for 10 working days per rolling 12 months"
+  ]
+ },
+ "multi-18": {
+  "expected": "New Year's Day and Easter Monday.",
+  "points": [
+   "New Year's Day",
+   "Easter Monday"
+  ]
+ },
+ "multi-19": {
+  "expected": "Yes: the limit is £75 per person (£300 for four), approved in advance by your Head of Department.",
+  "points": [
+   "yes, it is within policy",
+   "the limit is £75 per person",
+   "approved in advance by the Head of Department"
+  ],
+  "reviewed": "edited by hand"
+ },
+ "multi-20": {
+  "expected": "Enrol the phone in device management (MDM) first; personal laptops must not be used for company work.",
+  "points": [
+   "Enrol the phone in device management (MDM) first",
+   "personal laptops must not be used for company work"
+  ]
+ },
+ "comp-05": {
+  "expected": "Core is free (£0); Family is the most expensive at £48 per month.",
+  "points": [
+   "Core is free (£0)",
+   "Family is the most expensive at £48 per month"
+  ]
+ },
+ "comp-07": {
+  "expected": "P1: 15 minutes; P2: 1 hour.",
+  "points": [
+   "P1: 15 minutes",
+   "P2: 1 hour"
+  ]
+ },
+ "comp-09": {
+  "expected": "London, which opens at 07:00.",
+  "points": [
+   "London",
+   "07:00"
+  ]
+ },
+ "comp-10": {
+  "expected": "Dublin, with 10 public holidays, against 6 for Berlin.",
+  "points": [
+   "Dublin has more public holidays",
+   "Dublin has 10 public holidays",
+   "Berlin has 6 public holidays"
+  ],
+  "reviewed": "edited by hand"
+ },
+ "comp-11": {
+  "expected": "1 month during probation, 3 months after probation, and 6 months for directors.",
+  "points": [
+   "1 month during probation",
+   "3 months after probation",
+   "6 months for directors"
+  ]
+ },
+ "comp-12": {
+  "expected": "Dublin (€170 per night) is higher than Berlin (€150).",
+  "points": [
+   "Dublin's hotel cap is higher",
+   "Dublin €170 per night",
+   "Berlin €150 per night"
+  ],
+  "reviewed": "edited by hand"
+ },
+ "comp-13": {
+  "expected": "Software Engineer II, up to £68,000.",
+  "points": [
+   "Software Engineer II",
+   "£68,000"
+  ]
+ },
+ "comp-15": {
+  "expected": "Family (£48) costs £26 more than Plus (£22) and also covers children.",
+  "points": [
+   "Family costs £26 more than Plus",
+   "Family also covers children"
+  ]
+ },
+ "comp-16": {
+  "expected": "The Finance Director approves £10,000.01 to £50,000; a Head of Department approves £1,000.01 to £10,000.",
+  "points": [
+   "The Finance Director approves £10,000.01 to £50,000",
+   "A Head of Department approves £1,000.01 to £10,000"
+  ]
+ },
+ "comp-17": {
+  "expected": "Sales overspent more (£36,000) than Operations (£12,600).",
+  "points": [
+   "Sales overspent more",
+   "Sales overspent £36,000",
+   "Operations overspent £12,600"
+  ]
+ },
+ "comp-18": {
+  "expected": "Bereavement leave for immediate family (5 working days) is longer than volunteering leave (2 working days per year).",
+  "points": [
+   "bereavement leave for immediate family is longer",
+   "bereavement leave: 5 working days",
+   "volunteering leave: 2 working days per year"
+  ],
+  "reviewed": "edited by hand"
+ },
+ "comp-19": {
+  "expected": "London, open until 20:00.",
+  "points": [
+   "London",
+   "open until 20:00"
+  ],
+  "reviewed": "edited by hand"
+ },
+ "comp-20": {
+  "expected": "Other UK cities: £130 per night; Manchester: £120.",
+  "points": [
+   "Other UK cities: £130 per night",
+   "Manchester: £120"
+  ]
+ }
+}

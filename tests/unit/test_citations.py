@@ -234,3 +234,141 @@ def test_nothing_is_released_before_enough_supported_sentences():
     f = CitationFilter(PASSAGES, s)
     f.accept(Segment("London hotels cost up to £180 [S2]."))
     assert f.finish() == [] and f.refused
+
+
+# ---------- Step 9: worked-out numbers, years and quarters ----------
+
+LEAVE = ["Annual leave\nEmployees get 25 working days per year plus public holidays. Leave rises "
+         "by 1 day for every 2 full years of service, up to 30 days."]  # fmt: skip
+MILES = ["Mileage\nOwn car: 45p per mile for the first 10,000 miles in a tax year, then 25p."]
+HOLIDAYS = [
+    "company_holidays_2027.xlsx — Public holidays 2027\n| 2027-01-01 | Friday | "
+    "New Year's Day |\n| 2027-12-27 | Monday | Christmas Day (substitute day) |"
+]
+BUDGET = ["q3_2026_budget_summary.pdf — Comments\nIT had the largest overspend because the "
+          "laptop refresh planned for Q4 was brought forward. The full-year IT budget is "
+          "unchanged."]  # fmt: skip
+
+
+def test_difference_with_its_numbers_written_out_is_kept():
+    c = check("The London hotel cap of £180 is £60 higher than the £120 cap elsewhere [S2].")
+    assert c.kind == "fact", c.reason
+
+
+def test_difference_without_its_numbers_is_removed():
+    # £60 can be worked out from the passage, but the sentence doesn't show where it comes from.
+    c = check("The London hotel cap is £60 higher than elsewhere [S2].")
+    assert c.kind == "removed" and "60" in c.reason
+
+
+def test_calculation_can_use_earlier_sentences_and_the_question():
+    f = filter_answer(
+        "Employees get 25 working days of annual leave [S1]. With 6 full years of service you "
+        "get 3 extra days, 1 day for every 2 full years [S1]. That makes 28 working days in "
+        "total [S1].", LEAVE, S, question="How many days of leave with 6 full years of service?",
+    )  # fmt: skip
+    assert not f.refused and not f.removed, f.removed
+    assert "28 working days" in f.text()
+
+
+def test_mileage_calculation_with_pence_is_kept():
+    f = filter_answer(
+        "The first 10,000 miles are paid at 45p, which is £4,500 [S1]. The other 2,000 miles "
+        "are paid at 25p, which is £500 [S1]. In total you are paid £5,000 [S1].",
+        MILES, S, question="If I drive 12,000 business miles, how much mileage will I be paid?",
+    )  # fmt: skip
+    assert not f.removed, [r.reason for r in f.removed]
+
+
+def test_wrong_calculation_is_removed():
+    f = filter_answer("Employees get 25 working days [S1]. 6 full years give 3 extra days, 1 "
+                      "day for every 2 full years [S1]. That makes 29 working days [S1].",
+                      LEAVE, S, question="How much leave after 6 full years?")  # fmt: skip
+    assert [r.reason for r in f.removed] == ["number 29 is not in the cited passage"]
+
+
+def test_arithmetic_can_be_switched_off():
+    off = Settings(_env_file=None, citation_allow_arithmetic=False)
+    c = check_sentence(Segment("The London cap of £180 is £60 above the £120 one [S2]."),
+                       PASSAGES, off)  # fmt: skip
+    assert c.kind == "removed"
+
+
+def test_year_from_the_question_is_not_enough():
+    # The 2027 calendar relabelled as 2026: "2026" is only in the question.
+    c = check_sentence(
+        Segment("The company observes New Year's Day on 2026-01-01 [S1]."),
+        HOLIDAYS,
+        S,
+        "Which public holidays does the company observe in 2026?",
+    )
+    assert c.kind == "removed" and "year 2026" in c.reason
+    ok = check_sentence(Segment("The company observes New Year's Day on 2027-01-01 [S1]."),
+                        HOLIDAYS, S, "Which public holidays are there in 2027?")  # fmt: skip
+    assert ok.kind == "fact"
+
+
+def test_year_in_the_source_label_counts():
+    c = check_sentence(Segment("In 2027 the Christmas Day substitute day is Monday 2027-12-27 "
+                               "[S1]."), HOLIDAYS, S)  # fmt: skip
+    assert c.kind == "fact", c.reason
+
+
+def test_quarter_with_year_must_be_in_the_passage():
+    c = check_sentence(Segment("IT's budget for Q4 2026 is unchanged [S1]."), BUDGET, S,
+                       "What was IT's budget for Q4 2026?")  # fmt: skip
+    assert c.kind == "removed" and "Q4 2026" in c.reason
+    ok = check_sentence(Segment("The laptop refresh planned for Q4 was brought forward [S1]."),
+                        BUDGET, S)  # fmt: skip
+    assert ok.kind == "fact"
+
+
+def test_strict_periods_can_be_switched_off():
+    off = Settings(_env_file=None, citation_strict_periods=False)
+    c = check_sentence(Segment("The company observes New Year's Day on 2026-01-01 [S1]."),
+                       HOLIDAYS, off, "Which public holidays are observed in 2026?")  # fmt: skip
+    assert c.kind == "fact"
+
+
+def test_calculation_wording_with_pounds_and_pence_decimals_is_kept():
+    f = filter_answer(
+        "You are paid 45p per mile for the first 10,000 miles [S1]. This amounts to £4,500.00 "
+        "[S1]. The other 2,000 miles at 25p come to £500.00 [S1]. In total you are paid "
+        "£5,000.00 [S1].",
+        MILES,
+        S,
+        question="If I drive 12,000 business miles, how much mileage will I be paid?",
+    )
+    assert not f.removed, [r.reason for r in f.removed]
+
+
+def test_possessive_names_are_checked_without_the_s():
+    c = check("The cap in London is £180, and elsewhere's cap is £120 [S2].")
+    assert c.kind == "fact", c.reason
+    hotels = ["Hotels\n| London | £180 |\n| Manchester | £120 |"]
+    ok = check_sentence(Segment("London's cap is £180 and Manchester's is £120 [S1]."), hotels, S)
+    assert ok.kind == "fact", ok.reason
+    bad = check_sentence(Segment("London's cap is £180 and Leeds's is £120 [S1]."), hotels, S)
+    assert bad.kind == "removed" and "Leeds" in bad.reason
+
+
+def test_a_rate_from_the_passage_may_be_used_without_writing_it_out():
+    f = filter_answer(
+        "Annual leave is 25 working days per year [S1]. Someone with 6 full years of service "
+        "gets an additional 3 days of annual leave [S1]. That makes 28 days in total [S1].",
+        LEAVE, S, question="How many days of leave with 6 full years of service?",
+    )  # fmt: skip
+    assert not f.removed, [r.reason for r in f.removed]
+    off = Settings(_env_file=None, citation_arithmetic_passage_operand=False)
+    g = filter_answer(
+        "Someone with 6 full years of service gets an additional 3 days of annual leave [S1].",
+        LEAVE, off, question="How many days of leave with 6 full years of service?",
+    )  # fmt: skip
+    assert g.refused
+
+
+def test_a_passage_number_cannot_complete_a_sum_or_difference():
+    # 29 = 30 - 1 with "up to 30 days" only in the passage: still removed.
+    f = filter_answer("Leave rises by 1 day for every 2 full years [S1]. You get 29 days [S1].",
+                      LEAVE, S)  # fmt: skip
+    assert [r.reason for r in f.removed] == ["number 29 is not in the cited passage"]

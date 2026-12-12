@@ -198,7 +198,7 @@ class FakeJudge:
             raise ValueError("bad JSON from the judge")
         return 0.75
 
-    async def correctness(self, question, answer, reference):
+    async def correctness(self, question, answer, reference, points=None):
         self.calls.append("correctness")
         return float("nan") if self.fail else 0.5
 
@@ -362,3 +362,134 @@ def test_trial_runs_never_become_the_baseline(tmp_path):
     results = build_results(run_dir, {"subset": "quick", "created": "x", "trial": True}, s)
     assert not (tmp_path / "baseline_quick.json").exists()
     assert "Trial" in results["gate"]["notes"][0]
+
+
+# ---------------------------------------------------------------- Step 9: key points, focus runs
+def test_points_score_counts_true_verdicts():
+    from eval.judge import points_score
+
+    assert points_score([True, False], ["a", "b"]) == 0.5
+    assert points_score(["true", "yes", False], ["a", "b", "c"]) == pytest.approx(2 / 3)
+    with_evidence = [{"point": 1, "evidence": "25 days", "present": True},
+                     {"point": 2, "evidence": "none", "present": False}]  # fmt: skip
+    assert points_score(with_evidence, ["a", "b"]) == 0.5
+    with pytest.raises(ValueError):
+        points_score([True], ["a", "b"])  # a verdict missing is an error, not a guess
+
+
+def test_parse_json_list_tolerates_text_around_the_json():
+    from eval.points import parse_json_list
+
+    assert parse_json_list('Sure: {"verdicts": [true, false]} done', "verdicts") == [True, False]
+    with pytest.raises(ValueError):
+        parse_json_list("no json here", "verdicts")
+    with pytest.raises(ValueError):
+        parse_json_list('{"other": 1}', "verdicts")
+
+
+def test_points_for_ignores_points_made_for_an_old_expected_answer():
+    from eval.points import points_for
+
+    table = {"q": {"expected": "£180 per night.", "points": ["£180 per night"]}}
+    assert points_for(table, "q", "£180 per night.") == ["£180 per night"]
+    assert points_for(table, "q", "£190 per night.") is None
+    assert points_for(table, "missing", "x") is None
+
+
+def test_every_answerable_golden_question_has_current_key_points():
+    from eval.golden import load_golden
+    from eval.points import load_points, points_for
+
+    s = Settings()
+    table = load_points(s)
+    missing = [
+        i.id
+        for i in load_golden(s.eval_golden_path)
+        if not i.should_refuse and not points_for(table, i.id, i.expected_answer)
+    ]
+    assert not missing, f"run `uv run python -m eval.points` for {missing}"
+
+
+async def test_points_judge_scores_with_the_key_points():
+    from eval.judge import RagasJudge
+
+    judge = RagasJudge.__new__(RagasJudge)
+    judge.settings = Settings(eval_correctness_method="points")
+    sent = []
+
+    async def chat(messages):
+        sent.append(messages[-1]["content"])
+        return '{"verdicts": [true, false]}'
+
+    judge.chat = chat
+    score = await judge.correctness("Q?", "London is £180 [S1].", "ref", ["£180", "£60 more"])
+    assert score == 0.5
+    assert "1. £180" in sent[0] and "2. £60 more" in sent[0] and "[S1]" not in sent[0]
+    with pytest.raises(ValueError):
+        await judge.correctness("Q?", "A", "ref", None)
+
+
+def test_weak_ids_picks_wrong_calls_and_low_scores(tmp_path):
+    from eval.run import weak_ids
+
+    rows = [row("good"), row("low"), row("wrong", refused=True)]
+    (tmp_path / "answers.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    judged = [
+        {"id": "good", "faithfulness": 1.0, "answer_correctness": 0.9, "judge_errors": []},
+        {"id": "low", "faithfulness": 1.0, "answer_correctness": 0.5, "judge_errors": []},
+    ]
+    (tmp_path / "judged.jsonl").write_text("".join(json.dumps(j) + "\n" for j in judged))
+    assert weak_ids(tmp_path, 0.8) == ["low", "wrong"]
+
+
+def test_sweep_replay_applies_candidates_top_k_and_cutoff():
+    from eval.sweep import replay
+
+    rows = [
+        {"id": "a", "should_refuse": False, "expected_sources": ["x.pdf"], "passages": [
+            {"source": "y.pdf", "rerank": 0.9, "search_rank": 5, "tokens": 100},
+            {"source": "x.pdf", "rerank": 0.04, "search_rank": 0, "tokens": 100}]},
+        {"id": "u", "should_refuse": True, "expected_sources": [], "passages": [
+            {"source": "y.pdf", "rerank": 0.03, "search_rank": 0, "tokens": 50}]},
+    ]  # fmt: skip
+    loose = replay(rows, candidates=10, top_k=5, cutoff=0.0, k=5)
+    assert loose["recall"] == 100 and loose["mrr"] == 50 and loose["refusable_empty"] == 0
+    strict = replay(rows, candidates=10, top_k=5, cutoff=0.05, k=5)
+    assert strict["recall"] == 0 and strict["refusable_empty"] == 1
+    few = replay(rows, candidates=3, top_k=5, cutoff=0.0, k=5)  # y.pdf (search rank 5) not fetched
+    assert few["mrr"] == 100 and few["passages"] == 1.0
+
+
+# ---------------------------------------------------------------- Step 9: DSPy helpers
+def test_dspy_split_keeps_the_quick_set_held_out():
+    from eval.dspy_optimize import split
+    from eval.golden import load_golden
+
+    items = load_golden(Settings().eval_golden_path)
+    train, held = split(items)
+    assert {i.id for i in held} == {i.id for i in items if i.quick}
+    assert not ({i.id for i in train} & {i.id for i in held})
+    assert len(train) + len(held) == len(items)
+
+
+def test_dspy_key_tokens_are_numbers_and_names():
+    from eval.dspy_optimize import key_tokens
+
+    toks = key_tokens(["London has the most (220 desks)", "Berlin has the fewest (45)"])
+    assert {"London", "220", "Berlin", "45"} <= set(toks)
+    assert "£5000" in key_tokens(["£5,000 in total"])
+
+
+def test_dspy_score_answer_uses_the_citation_checker():
+    from eval.dspy_optimize import score_answer
+
+    s = Settings()
+    passages = ["Hotels\n| London | £180 |\n| Manchester | £120 |"]
+    q = "Is the hotel cap higher in London or Manchester, and by how much?"
+    good = "London's cap is £180 and Manchester's is £120 [S1]. London is £60 higher [S1]."
+    pts = ["London's cap is £60 higher than Manchester's"]
+    assert score_answer(good, passages, q, False, pts, s) == 1.0
+    assert score_answer("London is £60 higher.", passages, q, False, pts, s) == 0.0  # no citation
+    refusal = "I couldn't find this in the documents."
+    assert score_answer(refusal, passages, q, True, None, s) == 1.0
+    assert score_answer(good, passages, q, True, None, s) == 0.0

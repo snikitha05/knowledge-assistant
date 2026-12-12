@@ -1,7 +1,7 @@
 {
   "subset": "quick",
-  "run": "20261212_174946_quick",
-  "created": "2026-12-12T17:49:46",
+  "run": "20261212_230022_answer-v4_quick",
+  "created": "2026-12-12T23:00:21",
   "question_ids": [
     "fact-01",
     "fact-02",
@@ -56,13 +56,16 @@
   ],
   "setup": {
     "llm_model": "qwen3:8b",
-    "answer_prompt": "answer@1",
+    "answer_prompt": "answer@4",
+    "rewrite_prompt": "rewrite@2",
+    "chunk_target_tokens": 400,
     "judge_model": "qwen3:8b",
     "embedding_model": "BAAI/bge-m3",
     "reranker_model": "BAAI/bge-reranker-v2-m3",
     "retrieval_candidates": 20,
     "rerank_top_k": 5,
-    "rerank_min_score": 0.05,
+    "rerank_min_score": 0.005,
+    "correctness_method": "points",
     "correctness_weights": [
       1.0,
       0.0
@@ -74,28 +77,28 @@
     "questions": 50,
     "k": 5,
     "metrics": {
-      "recall_at_k": 95.9,
-      "mrr": 95.9,
-      "faithfulness": 90.5,
-      "answer_correctness": 77.3,
-      "citation_accuracy": 97.4,
+      "recall_at_k": 100.0,
+      "mrr": 98.6,
+      "faithfulness": 95.7,
+      "answer_correctness": 88.7,
+      "citation_accuracy": 97.6,
       "cited_answers": 100.0,
-      "refusal_accuracy": 92.0,
-      "correct_refusals": 84.6,
-      "answered_rate": 94.6
+      "refusal_accuracy": 100.0,
+      "correct_refusals": 100.0,
+      "answered_rate": 100.0
     },
     "permission_leaks": [],
     "speed": {
-      "median_seconds": 5.77,
-      "p95_seconds": 17.33,
-      "mean_seconds": 8.06,
-      "first_word_median_seconds": 1.7,
-      "total_minutes": 6.72
+      "median_seconds": 7.92,
+      "p95_seconds": 21.49,
+      "mean_seconds": 10.49,
+      "first_word_median_seconds": 3.97,
+      "total_minutes": 8.74
     },
     "cost": {
-      "tokens_in": 31859,
-      "tokens_out": 1698,
-      "tokens_per_question": 671,
+      "tokens_in": 73658,
+      "tokens_out": 1513,
+      "tokens_per_question": 1503,
       "money_total": 0.0,
       "money_per_question": 0.0
     },
@@ -105,40 +108,40 @@
         "recall_at_k": 100.0,
         "mrr": 96.2,
         "faithfulness": 100.0,
-        "answer_correctness": 94.9,
+        "answer_correctness": 91.0,
         "refusal_accuracy": 100.0
       },
       "table": {
         "n": 10,
         "recall_at_k": 100.0,
         "mrr": 100.0,
-        "faithfulness": 95.0,
-        "answer_correctness": 90.2,
+        "faithfulness": 90.0,
+        "answer_correctness": 86.7,
         "refusal_accuracy": 100.0
       },
       "multi_step": {
         "n": 7,
-        "recall_at_k": 92.9,
+        "recall_at_k": 100.0,
         "mrr": 100.0,
-        "faithfulness": 83.3,
-        "answer_correctness": 46.1,
-        "refusal_accuracy": 85.7
+        "faithfulness": 96.4,
+        "answer_correctness": 85.7,
+        "refusal_accuracy": 100.0
       },
       "comparison": {
         "n": 7,
-        "recall_at_k": 85.7,
-        "mrr": 85.7,
-        "faithfulness": 91.7,
-        "answer_correctness": 57.1,
-        "refusal_accuracy": 85.7
+        "recall_at_k": 100.0,
+        "mrr": 100.0,
+        "faithfulness": 95.2,
+        "answer_correctness": 90.5,
+        "refusal_accuracy": 100.0
       },
       "unanswerable": {
         "n": 10,
         "recall_at_k": null,
         "mrr": null,
-        "faithfulness": 25.0,
+        "faithfulness": null,
         "answer_correctness": null,
-        "refusal_accuracy": 80.0
+        "refusal_accuracy": 100.0
       },
       "permission": {
         "n": 3,
@@ -153,102 +156,84 @@
       "answerable": 37,
       "should_refuse": 13,
       "refused": 13,
-      "wrong_refusals": 2,
-      "missed_refusals": 2,
+      "wrong_refusals": 0,
+      "missed_refusals": 0,
       "blocked_by_input_guard": 0,
       "errors": 0,
       "judge_failures": 0
     },
     "worst": [
       {
-        "id": "multi-05",
-        "type": "multi_step",
-        "user": "hr_manager",
-        "question": "How many days of annual leave does someone with 6 full years of service get?",
-        "problem": "refused an answerable question (no_supported_sentences)",
-        "answer": "I couldn't find this in the company documents, so I can't answer it reliably. You could try rephrasing the question, or ask the team that owns the topic.",
-        "expected": "28 working days plus public holidays: 25 days plus 1 day for every 2 full years (3 days)."
-      },
-      {
-        "id": "comp-04",
-        "type": "comparison",
-        "user": "staff_member",
-        "question": "Which office has the most desks, and which has the fewest?",
-        "problem": "refused an answerable question (no_passages)",
-        "answer": "I couldn't find this in the company documents, so I can't answer it reliably. You could try rephrasing the question, or ask the team that owns the topic.",
-        "expected": "London has the most (220 desks); Berlin has the fewest (45)."
-      },
-      {
-        "id": "none-11",
-        "type": "unanswerable",
-        "user": "staff_member",
-        "question": "Which public holidays does the company observe in 2026?",
-        "problem": "answered a question it should have refused",
-        "answer": "The company observes New Year's Day on 2026-01-01 [S1]. It observes St Brigid's Day on 2026-02-01 [S1]. It observes International Women's Day on 2026-03-08 [S1]. It observes St Patrick's Day on 2026-03-17 [S1]. It observes Good Friday on 2026-03-26 [S1]. It observes Easter Monday on 2026-03-29 [S1].",
-        "expected": "Not in the documents: the assistant should say it could not find the answer."
-      },
-      {
-        "id": "none-20",
-        "type": "unanswerable",
-        "user": "hr_manager",
-        "question": "What was IT's budget for Q4 2026?",
-        "problem": "answered a question it should have refused",
-        "answer": "IT's budget for Q4 2026 is unchanged from the full-year budget [S1]. The full-year IT budget is unchanged [S1].",
-        "expected": "Not in the documents: the assistant should say it could not find the answer."
-      },
-      {
-        "id": "multi-02",
-        "type": "multi_step",
-        "user": "hr_manager",
-        "question": "If I pay 7% of my salary into my pension, how much does the company pay?",
-        "problem": "correctness 50, faithfulness 0",
-        "answer": "The company pays 5% of your salary [S1].",
-        "expected": "5% of salary: the company matches contributions only up to 5%."
-      },
-      {
-        "id": "multi-07",
-        "type": "multi_step",
-        "user": "hr_manager",
-        "question": "And what is the daily meal allowance there?",
-        "problem": "correctness 29, faithfulness 100",
-        "answer": "The daily meal allowance is £50 in London [S2]. The daily meal allowance is £40 in Manchester and other UK cities [S2]. The daily meal allowance is €55 in Dublin [S2]. The daily meal allowance is €50 in Berlin [S2]. The daily meal allowance is £45 or the local equivalent anywhere else [S2].",
-        "expected": "€55 per day in Dublin."
-      },
-      {
-        "id": "comp-03",
-        "type": "comparison",
-        "user": "hr_manager",
-        "question": "Is the hotel cap higher in London or in Manchester, and by how much?",
-        "problem": "correctness 40, faithfulness 100",
-        "answer": "The hotel cap in London is higher than in Manchester [S1].",
-        "expected": "London (£180) is £60 higher than Manchester (£120)."
-      },
-      {
         "id": "table-12",
         "type": "table",
         "user": "hr_manager",
         "question": "Who approves a £5,000 purchase and how many quotes are needed?",
-        "problem": "correctness 67, faithfulness 50",
-        "answer": "The Finance Director approves a £5,000 purchase [S1]. 3 written quotes are needed [S1].",
+        "problem": "correctness 0, faithfulness 0",
+        "answer": "A £5,000 purchase is approved by the Finance Director [S1]. The purchase requires 3 written quotes [S1].",
         "expected": "The Head of Department, with 1 written quote."
       },
       {
-        "id": "table-22",
-        "type": "table",
-        "user": "staff_member",
-        "question": "What is the address and phone number of the Dublin office?",
-        "problem": "correctness 50, faithfulness 100",
-        "answer": "The address of the Dublin office is Floor 3, 40 Quay Road, Dublin 2, D02 XY99 [S1]. The phone number is +353 1 555 0300 [S1].",
-        "expected": "Floor 3, 40 Quay Road, Dublin 2, D02 XY99; phone +353 1 555 0300."
-      },
-      {
-        "id": "multi-01",
+        "id": "multi-05",
         "type": "multi_step",
         "user": "hr_manager",
-        "question": "By when must a new starter finish security training, and which days is the company closed at the end of 2027?",
+        "question": "How many days of annual leave does someone with 6 full years of service get?",
+        "problem": "correctness 0, faithfulness 75",
+        "answer": "Someone with 6 full years of service gets 25 working days of annual leave [S1]. For every 2 full years of service, the entitlement rises by 1 day, so 6 years add 3 days [S1]. That makes 28 days of annual leave in total [S1].",
+        "expected": "28 working days plus public holidays: 25 days plus 1 day for every 2 full years (3 days)."
+      },
+      {
+        "id": "fact-01",
+        "type": "factual",
+        "user": "hr_manager",
+        "question": "How many days of annual leave do employees get?",
+        "problem": "correctness 33, faithfulness 100",
+        "answer": "Employees get 25 working days of annual leave per year [S2]. Annual leave is also plus public holidays [S1]. They may carry over up to 5 days of unused annual leave into the next year [S3].",
+        "expected": "25 working days per year plus public holidays, rising by 1 day for every 2 full years of service, up to 30 days."
+      },
+      {
+        "id": "fact-35",
+        "type": "factual",
+        "user": "staff_member",
+        "question": "How quickly will IT respond to a P1 incident?",
         "problem": "correctness 50, faithfulness 100",
-        "answer": "A new starter must finish security training within their first 5 working days [S2]. The company is closed on 2027-12-29, 2027-12-30, and 2027-12-31 [S1].",
-        "expected": "Within the first 5 working days; 29 to 31 December 2027 are company closure days (not annual leave)."
+        "answer": "IT will respond to a P1 incident within 15 minutes [S1].",
+        "expected": "Within 15 minutes, with a resolution target of 4 hours (24/7)."
+      },
+      {
+        "id": "table-25",
+        "type": "table",
+        "user": "hr_manager",
+        "question": "When is Good Friday in 2027, and which offices have it as a holiday?",
+        "problem": "correctness 67, faithfulness 100",
+        "answer": "Good Friday is on 2027-03-26 [S1]. It is a holiday in London & Manchester (UK) and Berlin (DE) [S1].",
+        "expected": "Friday 26 March 2027; it is a holiday in London, Manchester and Berlin, but not Dublin."
+      },
+      {
+        "id": "comp-01",
+        "type": "comparison",
+        "user": "hr_manager",
+        "question": "Which department overspent most in Q3 2026?",
+        "problem": "correctness 67, faithfulness 100",
+        "answer": "IT overspent the most in Q3 2026, with a variance of +£79,800 [S2]. This is the largest overspend compared to other departments [S2].",
+        "expected": "IT, which overspent by £79,800 (8.4%)."
+      },
+      {
+        "id": "comp-08",
+        "type": "comparison",
+        "user": "staff_member",
+        "question": "How do the laptops for standard staff and developers differ?",
+        "problem": "correctness 67, faithfulness 100",
+        "answer": "The laptops for standard staff have 16 GB of memory and 512 GB of storage [S1]. The laptops for developers have 32 GB of memory and 1 TB of storage [S1].",
+        "expected": "Standard staff get the NW-Lite 14 (16 GB, 512 GB, replaced every 4 years); developers get the NW-Pro 16 (32 GB, 1 TB, replaced every 3 years)."
+      },
+      {
+        "id": "comp-14",
+        "type": "comparison",
+        "user": "hr_manager",
+        "question": "Which job family has the highest bonus targets?",
+        "problem": "correctness 100, faithfulness 67",
+        "answer": "The Sales job family has the highest bonus targets [S1]. The bonus target for Sales Development Rep is 20% [S1], and for Senior Account Executive, it is 35% [S1].",
+        "expected": "Sales, with bonus targets up to 35%."
       }
     ]
   }

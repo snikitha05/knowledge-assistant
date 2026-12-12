@@ -189,7 +189,9 @@ class Answerer:
             return
         post = self.output_guard.new() if self.output_guard is not None else None
         checker = CitationFilter(
-            [passage_text(p) for p in passages],
+            # The label (file and heading) is checked too: the model sees it, and it often holds
+            # the year a document is about ("company_holidays_2027.xlsx").
+            [f"{passage_label(p)}\n{passage_text(p)}" for p in passages],
             self.settings,
             question=f"{question} {r.standalone_question}",
             post=post,

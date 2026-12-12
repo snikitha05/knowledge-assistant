@@ -226,8 +226,8 @@ Containers reach it at `http://host.docker.internal:11434`. Development compose 
 - Rule: a new prompt or setting is adopted only if the scorecard improves with no metric below its gate. Results are logged in `docs/experiments.md`.
 
 **Done when**
-- [ ] `docs/experiments.md` shows a table of tried variants with scores, and the chosen version is marked.
-- [ ] The scorecard for the chosen version is at least as good as before on every metric.
+- [x] `docs/experiments.md` shows a table of tried variants with scores, and the chosen version is marked.
+- [x] The scorecard for the chosen version is at least as good as before on every metric.
 
 ## Step 10: Deployment
 **Goal:** run securely on a cloud server with HTTPS.

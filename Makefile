@@ -5,7 +5,7 @@ UV := uv
 LLM_MODEL ?= qwen3:8b
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up up-all langfuse-off down run worker ui test test-all test-worker lint format eval eval-full eval-accept redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users create-user demo-retrieval ask demo-answers dashboards demo-monitoring logins metrics
+.PHONY: help setup up up-all langfuse-off down run worker ui test test-all test-worker lint format eval eval-full eval-accept eval-focus eval-points sweep dspy promptfoo redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users create-user demo-retrieval ask demo-answers dashboards demo-monitoring logins metrics
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -133,6 +133,23 @@ eval-full: ## Evaluate all ~150 golden questions (takes a few hours)
 
 eval-accept: ## Make the latest evaluation run the new baseline (SUBSET=all for the full set)
 	$(UV) run python -m eval.run --accept $(or $(SUBSET),quick)
+
+eval-focus: ## Re-run, answers only, the questions that were weak in a run (RUN=<run folder name>)
+	$(UV) run python -m eval.run --failed-from $(RUN) --no-judge
+
+eval-points: ## Write key points for golden questions that have none (used to judge correctness; review them)
+	$(UV) run python -m eval.points
+
+sweep: ## Settings sweep: passages fetched/kept and relevance cut-off (CHUNKS=250,400 also tries chunk sizes)
+	$(UV) run python -m eval.sweep --chunks $(or $(CHUNKS),400)
+
+dspy: ## DSPy few-shot optimisation on the training questions, scored on the quick set (about 30 min)
+	$(UV) run python -m eval.dspy_optimize
+
+promptfoo: ## promptfoo tests of the answer prompts, old and new side by side (results in data/promptfoo_results.json)
+	PROMPTFOO_DISABLE_TELEMETRY=1 PROMPTFOO_DISABLE_UPDATE=1 PROMPTFOO_DISABLE_SHARING=1 \
+	PROMPTFOO_PYTHON=.venv/bin/python PROMPTFOO_CONFIG_DIR=$(CURDIR)/data/promptfoo \
+	npx -y promptfoo@latest eval -c promptfooconfig.yaml --no-cache -j 1 -o data/promptfoo_results.json
 
 redteam: ## Run every attack in eval/redteam.jsonl (and the normal questions) and print the scorecard
 	$(UV) run pytest tests/redteam -m redteam -q -s -p no:cacheprovider

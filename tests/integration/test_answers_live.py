@@ -6,7 +6,7 @@ import pytest
 
 from app.generation.answer import Answerer
 from app.generation.llm import get_llm
-from tests.integration.test_retrieval_live import HR_MANAGER, STAFF, make_retriever
+from tests.integration.test_retrieval_live import HR_MANAGER, OFF_TOPIC, STAFF, make_retriever
 
 pytestmark = pytest.mark.integration
 
@@ -56,10 +56,18 @@ async def test_unanswerable_questions_get_the_polite_refusal(live_settings, ques
     a = await answerer(live_settings)
     r = await a.answer(question, HR_MANAGER)
     assert r.refused and r.answer == a.refusal and not r.sources
-    assert "couldn't find this in the company documents" in r.answer
+    assert "company documents" in r.answer
 
 
 async def test_staff_member_gets_no_salary_answer(live_settings):
     a = await answerer(live_settings)
     r = await a.answer("What is the salary range for grade G4 Software Engineer II?", STAFF)
     assert r.refused and "52" not in r.answer
+
+
+@pytest.mark.parametrize("question", OFF_TOPIC)
+async def test_off_topic_questions_are_refused(live_settings, question):
+    # Step 9: with the low cut-off some reach the model; the answer must still be the refusal.
+    a = await answerer(live_settings)
+    r = await a.answer(question, HR_MANAGER)
+    assert r.refused and r.answer == a.refusal and not r.sources

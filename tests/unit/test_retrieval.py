@@ -48,7 +48,7 @@ def test_every_prompt_file_has_a_version():
 
 
 def test_rewrite_prompt_renders():
-    p = load_prompt("rewrite", PROMPTS)
+    p = load_prompt(Settings(_env_file=None).rewrite_prompt, PROMPTS)
     msgs = p.render(history="User: hi", question="and then?")
     assert [m["role"] for m in msgs] == ["system", "user"]
     assert "User: hi" in msgs[1]["content"] and "and then?" in msgs[1]["content"]

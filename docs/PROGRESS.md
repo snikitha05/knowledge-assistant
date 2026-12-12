@@ -1,6 +1,6 @@
 # Progress
 
-**Current status:** Step 8 complete. Next: **Step 9: Prompt optimisation**.
+**Current status:** Step 9 complete. Next: **Step 10: Deployment**.
 
 ## Checklist
 - [x] Setup: tools installed, models chosen, git initialised, plan written (2026-12-11)
@@ -16,7 +16,7 @@
   - [x] 8a: `eval/golden.jsonl`, 150 questions (2026-12-12)
   - [x] 8b: `make eval` / `make eval-full` / `make eval-accept`: Ragas judge, scorecard, quality gate (2026-12-12)
   - [x] 8c: first run (50 quick questions) = baseline `eval/reports/baseline_quick.json` (2026-12-12)
-- [ ] Step 9: Prompt optimisation (versioned prompts, promptfoo, DSPy, settings sweep)
+- [x] Step 9: Prompt optimisation (versioned prompts, promptfoo, DSPy, settings sweep) (2026-12-12)
 - [ ] Step 10: Deployment (production Dockerfiles, CI/CD, HTTPS cloud server, backups, runbooks)
 
 ## Notes / decisions log
@@ -177,4 +177,46 @@
   2026 budget" was answered from the Q3 report's remark. Two wrong refusals: 6-years-of-service leave (needs a sum; the
   citation check removed every sentence) and "most/fewest desks" as staff_member (no passage passed the re-ranker cut-off).
   Judge noise: multi-02 ("company pays 5%") is correct but got faithfulness 0. These are inputs for Step 9.
+- **2026-12-12, Step 9 done (prompt optimisation; details and every number in `docs/experiments.md`):**
+  - **Judge fixed:** Ragas correctness gave correct answers 0.5 (Dublin address, closure days) and punished extra true
+    details. New default "key points" correctness: `eval/answer_points.json` (122 questions, written by `make eval-points`,
+    all read, 15 corrected by hand) + `prompts/judge_correctness.yaml` v2 (quotes the evidence per point). The baseline's
+    answers were re-scored with it (77.3 → 80.6, nothing else changed) and that became the baseline. Judge calls run
+    with thinking off (`reasoning_effort: none`): 2.4 s instead of 25.7 s.
+  - **Causes found:** most multi-step/comparison failures came from the citation checker removing worked-out numbers
+    (£60, 28 days, £5,000); "2026-01-01" passed because 2026 was in the question; "there" was not resolved by the
+    rewrite; the 0.05 cut-off left 6 answerable questions (table comparisons) with no passage at all.
+  - **Citation checker:** worked-out numbers are accepted when their numbers are written out (for × and ÷ one may come
+    from the passage); years and quarters must be in the cited passage or its label; possessive names fixed
+    ("Manchester's"); calculation words don't count in the word check. Switches: `citation_allow_arithmetic`,
+    `citation_arithmetic_passage_operand`, `citation_strict_periods`.
+  - **Prompts:** `answer_v2` (rules for item asked only, range rows, finish calculations/comparisons with numbers,
+    exact year/place/item or refuse, no "nearby facts", 3 fictional examples, clearer refusal), `answer_v3` (shorter:
+    lost quality, FAILED the gate, not adopted), **`answer_v4` (chosen: v2's wording, passage count moved to the user
+    message so Ollama reuses the identical system text: median 7.9 s vs v2's 11.6 s)**, `rewrite_v2` (resolves
+    "there", "that office", "then", "he/she"). `rewrite_prompt` is now a setting; prompts carry a `changelog`.
+  - **Sweep (`make sweep`):** chunk size has no effect on the sample documents (150–1,500 tokens all give the same 72
+    passages); candidates/kept don't change recall once the cut-off is low; cut-off lowered **0.05 → 0.005** (the
+    model with v2 refuses 35/40 unanswerable questions itself even with no cut-off). Temperature stays 0.
+  - **promptfoo (`make promptfoo`, `promptfooconfig.yaml`):** 11 fixed-passage tests with assertions built on the app's
+    own checks (citations, refusal, no personal data, JSON-safe). v1 8/11, v2 11/11, v3 9/11, **v4 11/11**. Node 24 LTS
+    installed in `~/.local/node` (checksum verified), telemetry/sharing off.
+  - **DSPy (`make dspy`):** BootstrapFewShot on 40 non-quick questions, scored on the 50 quick ones: 86.1 → 90.2 on a
+    fast metric but +39% time, and its 3 examples are real HR passages that would reach staff in every prompt
+    (permission leak). **Not adopted.** DSPy uses its own `ollama/` engine; litellm was not installed (it would
+    downgrade `openai`).
+  - **Before → after (50 quick questions, same judge):** correctness 80.6 → 88.7, faithfulness 90.5 → 95.7, refusals
+    right 92 → 100, recall 95.9 → 100, MRR 95.9 → 98.6, citations right 97.4 → 97.6. Multi-step correctness
+    64 → 86, comparison 69 → 90.5, not-in-documents refusals 80 → 100. Speed, old and new setups timed under the same
+    conditions: median 7.4 → 7.9 s, p95 16.2 → 21.5 s (gate allows +50%). Gate PASS; new baseline =
+    `20261212_230022_answer-v4_quick` (its 42 answers identical to run 3 reuse run 3's judge scores, see meta.json).
+  - Full runs used: 3 (v2, v3, v2 again on the final code) plus the v4 run (answers all re-made, only changed answers
+    judged). Ideas were tried first on the failing questions (`make eval-focus`).
+  - Still weak: the £5,000 approval row (the model reads the wrong range row; flaky), and "earliest/latest office"
+    questions whose passage scores below 0.005. Memory: Docker 8 GB + qwen3 5.8 GB + evaluation models swap heavily on
+    16 GB; run one model job at a time.
+  - Tests: 728 unit (new: worked-out numbers, years/quarters, possessive names, key-point judge, focus runs, sweep
+    replay, DSPy split/metric, promptfoo assertions and config, prompt changelogs, cacheable system text), 962 in
+    `make test-all` (incl. red team 177; two Step 3 tests that expected the old cut-off to block off-topic questions
+    now check that the answer is refused), 27 in the worker container. Lint clean.
 

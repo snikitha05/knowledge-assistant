@@ -70,9 +70,12 @@ async def test_salary_bands_only_for_hr(live_settings):
 
 
 @pytest.mark.parametrize("question", OFF_TOPIC)
-async def test_off_topic_questions_are_cut_off(live_settings, question):
+async def test_off_topic_questions_keep_at_most_weak_passages(live_settings, question):
+    # Step 9: the cut-off (0.005) only drops clearly unrelated passages; refusing is the answer
+    # stage's job (tests/integration/test_answers_live.py checks these are refused).
     ret = await make_retriever(live_settings)
-    assert (await ret.retrieve(question, HR_MANAGER)).refused
+    r = await ret.retrieve(question, HR_MANAGER)
+    assert r.refused or max(p.rerank_score for p in r.passages) < 0.5
 
 
 async def test_real_follow_up_rewrite_is_standalone(live_settings):

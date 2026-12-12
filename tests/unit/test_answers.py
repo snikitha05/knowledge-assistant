@@ -10,7 +10,7 @@ import pytest
 from app.core.access import AccessScope
 from app.core.config import Settings
 from app.generation.answer import Answerer, format_passages, words_of
-from app.generation.citations import Checked
+from app.generation.citations import Checked, is_not_found
 from app.generation.llm import LLMError, OllamaClient
 from app.generation.prompts import load_prompt
 from app.retrieval.retriever import Passage, RetrievalResult
@@ -78,22 +78,44 @@ def make(reply="", passages=PASSAGES, **kw):
 # ---------- prompt ----------
 
 
-def test_answer_prompt_has_version_and_texts():
-    p = load_prompt("answer_v1", PROMPTS)
-    assert p.name == "answer" and p.version >= 1 and p.tag == f"answer@{p.version}"
+@pytest.mark.parametrize("name", ["answer_v1", "answer_v2", "answer_v3", "answer_v4"])
+def test_answer_prompt_has_version_and_texts(name):
+    p = load_prompt(name, PROMPTS)
+    assert p.name == "answer" and p.version == int(name[-1]) and p.tag == f"answer@{p.version}"
     for key in ("refusal", "not_found", "unavailable"):
         assert p.extras[key]
-    assert "couldn't find this in the company documents" in p.extras["refusal"]
+    assert "company documents" in p.extras["refusal"]
+    # The model's own "not found" sentence must be recognised as one by the citation checker.
+    assert is_not_found(p.extras["not_found"])
+
+
+def test_active_prompts_exist_and_record_their_versions():
+    s = Settings(_env_file=None)
+    assert load_prompt(s.answer_prompt, PROMPTS).name == "answer"
+    assert load_prompt(s.rewrite_prompt, PROMPTS).name == "rewrite"
 
 
 def test_answer_prompt_renders_numbered_passages():
     a, _ = make()
     msgs = a.messages("How long is parental leave?", PASSAGES)
     system, user = msgs[0]["content"], msgs[1]["content"]
-    assert "[S1] to [S3]" in system and a.prompt.extras["not_found"] in system
+    assert "[S1] to [S3]" in system + user and a.prompt.extras["not_found"] in system
     assert "[S1] Source: hr_leave_policy.pdf — 5. Parental leave (page 2)" in user
     assert "[S3] Source: it_security_training.pptx" in user
     assert "How long is parental leave?" in user and "{" not in user.split("Question:")[1]
+
+
+@pytest.mark.parametrize("name", ["answer_v3", "answer_v4"])
+def test_cacheable_system_text_is_the_same_for_every_question(name):
+    # Ollama reuses a system text it has already processed only if it is identical (v3, v4).
+    a = Answerer(
+        FakeRetriever(PASSAGES),
+        FakeStreamLLM(""),
+        S.model_copy(update={"answer_prompt": name}),
+    )
+    one = a.messages("How long is parental leave?", PASSAGES)[0]["content"]
+    two = a.messages("What is the VPN address?", PASSAGES[:1])[0]["content"]
+    assert one == two
 
 
 def test_passage_text_with_braces_does_not_break_the_prompt():
@@ -269,3 +291,15 @@ async def test_staff_cannot_get_salary_answer_and_model_is_not_called():
     assert ans["refused"] and "52,000" not in ans["answer"] and llm.messages == []
     _, ans = await run(a, "What is the salary range for grade G4 Software Engineer II?", HR)
     assert not ans["refused"] and ans["sources"][0]["source"] == "salary_bands_2026.csv"
+
+
+@pytest.mark.parametrize(
+    "name",
+    ["answer_v2", "answer_v3", "answer_v4", "rewrite_v2", "judge_points", "judge_correctness"],
+)
+def test_step9_prompts_have_a_changelog_entry_for_their_version(name):
+    import yaml
+
+    data = yaml.safe_load((PROMPTS / f"{name}.yaml").read_text(encoding="utf-8"))
+    log = data["changelog"]
+    assert isinstance(log, list) and any(str(e).startswith(f"{data['version']}") for e in log)

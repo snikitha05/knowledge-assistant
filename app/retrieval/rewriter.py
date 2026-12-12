@@ -44,7 +44,7 @@ class QuestionRewriter:
     def __init__(self, llm, settings: Settings | None = None, prompt: Prompt | None = None):
         self.llm = llm
         self.settings = settings or get_settings()
-        self.prompt = prompt or load_prompt("rewrite")
+        self.prompt = prompt or load_prompt(self.settings.rewrite_prompt)
 
     async def rewrite(self, question: str, history: list[dict[str, str]] | None) -> Rewrite:
         question = " ".join(question.split())

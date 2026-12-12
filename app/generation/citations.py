@@ -13,6 +13,16 @@ For each sentence (or bullet line) of the model's reply:
    passage (or in the question: restating "£25,000" from the question is fine), so must every
    capitalised name ("Daniel Reyes", "Finance Director"), and at least
    `citation_min_word_overlap` of its content words must appear in a cited passage too.
+   Step 9 refinements:
+   - a number worked out by one +, -, ×, ÷ or "× n / 100" step is supported if the numbers it
+     comes from are written out: supported numbers in the same sentence, numbers of earlier
+     supported sentences, or numbers in the question ("£180 is £60 more than £120",
+     "25 + 3 = 28 days", "10,000 miles at 45p = £4,500"). The answer must show its working; a
+     number that merely can be computed from some numbers in the passage doesn't count
+     (`citation_allow_arithmetic`);
+   - a year (1900-2099) and a quarter ("Q4", "Q4 2026") must be written in a cited passage
+     itself: being in the question is not enough, so "the 2026 holidays" can't be answered from a
+     2027 calendar by relabelling its dates (`citation_strict_periods`).
    A "not found" sentence stays a "not found" sentence even if it carries a marker
    ("there is no data for 2025 [S1]"): it is never counted as a supported fact.
 5. If fewer than `answer_min_supported_sentences` sentences survive, the answer is refused.
@@ -40,6 +50,8 @@ ABBREVIATIONS = {
     "aug", "sep", "sept", "oct", "nov", "dec",
 }  # fmt: skip
 NUMBER = re.compile(r"\d[\d,]*(?:\.\d+)?")
+YEAR = re.compile(r"^(?:19|20)\d\d$")
+QUARTER = re.compile(r"\bQ[1-4](?:\s+(?:19|20)\d\d)?\b")
 WORD = re.compile(r"[a-z0-9£€$%]+(?:'[a-z]+)?")
 BULLET = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
 NOT_FOUND = re.compile(
@@ -61,6 +73,16 @@ STOPWORDS = {
     "within", "only", "more", "most", "less", "such", "other", "s", "according", "states",
     "stated", "says", "document", "documents", "policy", "passage", "source", "company",
     "employee", "employees", "you're", "it's", "there's",
+}  # fmt: skip
+
+
+# Words that only link the steps of a calculation ("that makes 28 days in total"): they are
+# not facts, so they don't count in the word-overlap check.
+CALCULATION_WORDS = {
+    "total", "altogether", "overall", "sum", "difference", "makes", "make", "gives", "give",
+    "comes", "adds", "add", "added", "plus", "minus", "times", "multiplied", "divided", "equals",
+    "higher", "lower", "greater", "fewer", "smaller", "larger", "bigger", "extra", "therefore",
+    "means", "so", "amounts", "amount", "came", "works", "worked", "result", "come",
 }  # fmt: skip
 
 
@@ -185,7 +207,8 @@ def _norm_number(n: str) -> str:
 def _names(text: str) -> list[str]:
     """Capitalised words that are not the first word of the sentence (or of a bullet)."""
     body = BULLET.sub("", text)
-    tokens = re.findall(r"[A-Za-z][A-Za-z'-]*", body)
+    # "Manchester's" is the name "Manchester" (the possessive is not part of the name).
+    tokens = [re.sub(r"'s$", "", t) for t in re.findall(r"[A-Za-z][A-Za-z'-]*", body)]
     return [t for t in tokens[1:] if t[0].isupper() and len(t) > 1
             and t.lower() not in STOPWORDS]  # fmt: skip
 
@@ -194,15 +217,91 @@ def numbers_in(text: str) -> set[str]:
     return {_norm_number(n) for n in NUMBER.findall(text)}
 
 
+def is_year(n: str) -> bool:
+    """A bare 4-digit number from 1900 to 2099 ("2026", not "2,000" or "2026.5")."""
+    return bool(YEAR.match(n))
+
+
+def _value(n: str) -> float | None:
+    try:
+        return float(_norm_number(n))
+    except ValueError:
+        return None
+
+
+def derivable(target: float, pool: set[float], limit: int,
+              other: set[float] | None = None) -> bool:  # fmt: skip
+    """True if `target` = a + b, a - b, a × b, a ÷ b or a × b / 100 for some a, b in `pool`,
+    or a × b, a ÷ b, b ÷ a or a × b / 100 with b in `other` (a rate or ratio from the passage;
+    sums and differences need both numbers written out, else "30 - 1 = 29" would explain a wrong
+    29 days). Neither number may be `target` itself ("x × 1" or "x + 0" proves nothing)."""
+
+    def close(results) -> bool:
+        return any(abs(r - target) <= 0.005 for r in results)
+
+    vals = [v for v in sorted(pool) if abs(v - target) > 0.005][:limit]
+    extra = [v for v in sorted(other or set()) if abs(v - target) > 0.005][:limit]
+    for a in vals:
+        for b in vals:
+            if close((a + b, a - b, a * b, a * b / 100) + ((a / b,) if b else ())):
+                return True
+        for b in extra:
+            if close((a * b, a * b / 100) + ((a / b,) if b else ()) + ((b / a,) if a else ())):
+                return True
+    return False
+
+
+def numbers_problem(numbers: list[str], source_text: str, question: str,
+                    known: set[str], settings: Settings) -> str:  # fmt: skip
+    """Why some of a sentence's `numbers` are not supported, or "" if all are."""
+    in_sources = numbers_in(source_text)
+    allowed = in_sources | numbers_in(question) | known
+    missing: list[str] = []
+    for n in numbers:
+        if settings.citation_strict_periods and is_year(n):
+            if _norm_number(n) not in in_sources:
+                return f"year {n} is not in the cited passage"
+        elif _norm_number(n) not in allowed:
+            missing.append(n)
+    if missing and settings.citation_allow_arithmetic:
+        shown = {_norm_number(n) for n in numbers if _norm_number(n) in allowed}
+        operands = shown | known | numbers_in(question)
+        pool = {v for x in operands if not is_year(x) and (v := _value(x)) is not None}
+        # The second number of a step may come straight from the cited passage ("6 years ÷ 2
+        # = 3 extra days" with "every 2 full years" only in the passage), but never both.
+        passage = (
+            {v for x in in_sources if not is_year(x) and (v := _value(x)) is not None}
+            if settings.citation_arithmetic_passage_operand
+            else set()
+        )
+        progress = True
+        while missing and progress:  # each worked-out number may feed the next step
+            progress = False
+            for n in list(missing):
+                v = _value(n)
+                if v is not None and derivable(v, pool, settings.citation_arithmetic_pool,
+                                               passage):  # fmt: skip
+                    missing.remove(n)
+                    pool.add(v)
+                    progress = True
+    return f"number {missing[0]} is not in the cited passage" if missing else ""
+
+
 def support_problem(sentence: str, sources: list[str], settings: Settings,
-                    question: str = "") -> str:  # fmt: skip
-    """Why the cited `sources` don't support `sentence`, or "" if they do."""
+                    question: str = "", known: set[str] | None = None) -> str:  # fmt: skip
+    """Why the cited `sources` don't support `sentence`, or "" if they do. `known`: numbers
+    already supported earlier in the same answer (they may be used in a calculation)."""
     plain = normalise_quotes(strip_citations(sentence))
     source_text = normalise_quotes(" ".join(sources))
-    source_numbers = numbers_in(source_text) | numbers_in(question)
-    for n in NUMBER.findall(BULLET.sub("", plain)):
-        if _norm_number(n) not in source_numbers:
-            return f"number {n} is not in the cited passage"
+    if settings.citation_strict_periods:
+        flat = " ".join(source_text.split()).lower()
+        for q in QUARTER.findall(plain):
+            if " ".join(q.split()).lower() not in flat:
+                return f"'{q}' is not in the cited passage"
+    problem = numbers_problem(NUMBER.findall(BULLET.sub("", plain)), source_text, question,
+                              known or set(), settings)  # fmt: skip
+    if problem:
+        return problem
     known = (source_text + " " + normalise_quotes(question)).lower()
     for name in _names(plain):
         if name.lower() not in known:
@@ -211,7 +310,11 @@ def support_problem(sentence: str, sources: list[str], settings: Settings,
     if not words:
         return ""
     k = settings.citation_stem_chars
-    source_stems = {_stem(w, k) for w in _content_words(source_text)}
+    # Words of the question may be restated ("you will be paid …"), like its numbers.
+    source_stems = {_stem(w, k) for w in _content_words(source_text + " " + question)}
+    words = [w for w in words if w not in CALCULATION_WORDS]
+    if not words:  # only linking words ("This amounts to £4,500"): its numbers were checked
+        return ""
     found = sum(1 for w in words if _stem(w, k) in source_stems)
     if found / len(words) < settings.citation_min_word_overlap:
         return f"only {found} of {len(words)} words are in the cited passage"
@@ -219,7 +322,7 @@ def support_problem(sentence: str, sources: list[str], settings: Settings,
 
 
 def check_sentence(segment: Segment, passages: list[str], settings: Settings,
-                   question: str = "") -> Checked:  # fmt: skip
+                   question: str = "", known: set[str] | None = None) -> Checked:  # fmt: skip
     """Check one sentence against the numbered passages (`passages[0]` is [S1])."""
     text = segment.text
     cited = cited_numbers(text)
@@ -237,7 +340,8 @@ def check_sentence(segment: Segment, passages: list[str], settings: Settings,
         reason = "cites a source that doesn't exist" if cited else "no citation"
         return Checked(plain, "removed", reason=reason, new_line=segment.new_line)
     if settings.citation_overlap_check:
-        problem = support_problem(plain, [passages[n - 1] for n in valid], settings, question)
+        problem = support_problem(plain, [passages[n - 1] for n in valid], settings, question,
+                                  known)  # fmt: skip
         if problem:
             return Checked(plain, "removed", valid, reason=problem, new_line=segment.new_line)
     return Checked(_retag(text, valid, len(passages)), "fact", valid, new_line=segment.new_line)
@@ -273,6 +377,7 @@ class CitationFilter:
         self.shown: list[Checked] = []
         self.removed: list[Checked] = []
         self.cited: list[int] = []
+        self.known_numbers: set[str] = set()  # numbers in sentences already supported
 
     @property
     def open(self) -> bool:
@@ -280,7 +385,8 @@ class CitationFilter:
 
     def accept(self, segment: Segment) -> list[Checked]:
         """Check one sentence; return the sentences that may be shown now."""
-        c = check_sentence(segment, self.passages, self.settings, self.question)
+        c = check_sentence(segment, self.passages, self.settings, self.question,
+                           self.known_numbers)  # fmt: skip
         if c.kind != "removed" and self.post is not None:
             c = self.post(c)
         if c.kind == "removed":
@@ -288,6 +394,7 @@ class CitationFilter:
             return []
         if c.kind == "fact":
             self.facts += 1
+            self.known_numbers |= {n for n in numbers_in(strip_citations(c.text)) if not is_year(n)}
             self.cited += [n for n in c.cited if n not in self.cited]
             self.pending.append(c)
             return self._release() if self.open else []

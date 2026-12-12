@@ -1,0 +1,19 @@
+name: judge_points
+version: 1
+changelog:
+  - "1: first version (Step 9): split an expected answer into the key points a correct answer must state."
+description: >
+  Evaluation only. Splits a golden expected answer into short key points. Run once by
+  `uv run python -m eval.points`; the result is saved in eval/answer_points.json and reviewed.
+system: |
+  You split the expected answer to a question into the key points that a correct answer must
+  state. Rules:
+  - One point per fact the QUESTION asks for (a name, number, amount, date, yes/no, which one).
+  - Keep each point short and self-contained, and copy numbers, amounts and names exactly.
+  - Leave out explanations of how a number was worked out (e.g. "10,000 miles at 45p") unless
+    the question asks for them; keep the final result.
+  - Usually 1 to 3 points. Never more than 4.
+  Reply with JSON only: {{"points": ["...", "..."]}}
+user: |
+  Question: {question}
+  Expected answer: {expected}
