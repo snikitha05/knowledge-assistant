@@ -1,6 +1,6 @@
 # Progress
 
-**Current status:** Step 7 complete. Next: **Step 8: Automated evaluation**.
+**Current status:** Step 8 in progress (golden set done; evaluator next).
 
 ## Checklist
 - [x] Setup: tools installed, models chosen, git initialised, plan written (2026-12-11)
@@ -13,6 +13,7 @@
 - [x] Step 6: Guardrails (prompt injection, PII masking, toxicity, topic limits, rate limits, red-team tests) (2026-12-11)
 - [x] Step 7: Monitoring (Langfuse, OpenTelemetry, Prometheus, Grafana dashboards and alerts) (2026-12-12)
 - [ ] Step 8: Automated evaluation (golden set, Ragas metrics, scorecard, quality gate)
+  - [x] 8a: `eval/golden.jsonl`, 150 questions (2026-12-12)
 - [ ] Step 9: Prompt optimisation (versioned prompts, promptfoo, DSPy, settings sweep)
 - [ ] Step 10: Deployment (production Dockerfiles, CI/CD, HTTPS cloud server, backups, runbooks)
 

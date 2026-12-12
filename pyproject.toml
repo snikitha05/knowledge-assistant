@@ -49,6 +49,9 @@ dev = [
     "reportlab>=5.1.3",
     "ruff>=0.6",
 ]
+eval = [
+    "ragas>=0.4.4",
+]
 ui = [
     "chainlit>=2.12.0",
     # Chainlit -> literalai -> traceloop-sdk imports `LogExporter`, removed in OpenTelemetry 1.45.
@@ -57,8 +60,9 @@ ui = [
 
 [tool.uv]
 package = false
-# The Mac gets everything; the worker image skips the chat screen (`--no-group ui`).
-default-groups = ["dev", "ui"]
+# The Mac gets everything; the worker image skips the chat screen and evaluation
+# (`--no-group ui --no-group eval`).
+default-groups = ["dev", "ui", "eval"]
 
 [tool.ruff]
 line-length = 100

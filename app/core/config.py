@@ -490,6 +490,37 @@ class Settings(BaseSettings):
         "data/logins.txt"
     )  # `make logins` (git-ignored; never printed in chat)
 
+    # --- Evaluation (Step 8): `make eval` / `make eval-full` ---
+    eval_golden_path: Path = Path("eval/golden.jsonl")
+    eval_reports_dir: Path = Path("eval/reports")  # one folder per run + baseline_<subset>.json
+    eval_default_subset: str = "quick"  # quick = the 50 rows marked `quick`; all = every row
+    eval_k: int = 5  # recall@k and MRR look at the first k passages
+    # Judge for the Ragas scores: the local Ollama model, through its OpenAI-style endpoint
+    # (`/v1`), with thinking off and a context big enough for 5 passages plus Ragas' examples.
+    eval_judge_model: str = "qwen3:8b"
+    eval_judge_temperature: float = 0.0
+    eval_judge_max_tokens: int = 2048
+    eval_judge_num_ctx: int = 8192
+    eval_judge_timeout_seconds: float = 300.0
+    eval_judge_retries: int = 1  # a failed score is tried once more, then left out (and counted)
+    # Ragas answer correctness = [factual overlap weight, wording-similarity weight]. Similarity
+    # needs an embedding model and rewards answers that merely sound alike, so it is off.
+    eval_correctness_weights: list[float] = [1.0, 0.0]
+    # Quality gate: compared with the saved baseline of the same subset (0-100 scale).
+    eval_gated_metrics: list[str] = [
+        "recall_at_k", "mrr", "faithfulness", "answer_correctness", "citation_accuracy",
+        "refusal_accuracy",
+    ]  # fmt: skip
+    eval_max_drop_points: float = 2.0  # FAIL if a gated metric falls by more than this
+    eval_gate_speed_pct: float = 50.0  # FAIL if the 95th-percentile answer time is this % slower
+    eval_min_scores: dict[str, float] = {"faithfulness": 85.0, "refusal_accuracy": 90.0}
+    eval_max_permission_leaks: int = 0  # passages from a document the user may not read
+    # Money per million tokens, to compare with a paid cloud model (0 = local Ollama, free).
+    eval_price_per_million_input_tokens: float = 0.0
+    eval_price_per_million_output_tokens: float = 0.0
+    eval_currency: str = "£"
+    eval_worst_questions: int = 10  # how many weak answers the scorecard lists
+
     # --- Prompts ---
     prompts_dir: Path = Path("prompts")
 
