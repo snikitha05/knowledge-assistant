@@ -53,3 +53,5 @@ logs/
 .DS_Store
 .idea/
 .vscode/
+# Evaluation runs (Step 8): one folder per run; baselines and latest scorecards are kept
+eval/reports/*/

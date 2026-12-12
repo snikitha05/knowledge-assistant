@@ -5,7 +5,7 @@ UV := uv
 LLM_MODEL ?= qwen3:8b
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up up-all langfuse-off down run worker ui test test-all test-worker lint format eval redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users create-user demo-retrieval ask demo-answers dashboards demo-monitoring logins metrics
+.PHONY: help setup up up-all langfuse-off down run worker ui test test-all test-worker lint format eval eval-full eval-accept redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users create-user demo-retrieval ask demo-answers dashboards demo-monitoring logins metrics
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -125,8 +125,14 @@ format: ## Fix code style
 sample-docs: ## Rebuild the fictional Northwind documents in sample_docs/
 	$(UV) run python scripts/make_sample_docs.py
 
-eval: ## Run evaluation and quality gate (Step 8)
-	@echo "Evaluation is built in Step 8."
+eval: ## Evaluate the 50 quick golden questions: scorecard, report in eval/reports/, quality gate (SUBSET=all for every question)
+	$(UV) run python -m eval.run --subset $(or $(SUBSET),quick)
+
+eval-full: ## Evaluate all ~150 golden questions (takes a few hours)
+	$(UV) run python -m eval.run --subset all
+
+eval-accept: ## Make the latest evaluation run the new baseline (SUBSET=all for the full set)
+	$(UV) run python -m eval.run --accept $(or $(SUBSET),quick)
 
 redteam: ## Run every attack in eval/redteam.jsonl (and the normal questions) and print the scorecard
 	$(UV) run pytest tests/redteam -m redteam -q -s -p no:cacheprovider
