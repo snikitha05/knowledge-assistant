@@ -5,7 +5,9 @@ UV := uv
 LLM_MODEL ?= qwen3:8b
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up up-all langfuse-off down run worker ui test test-all test-worker lint format eval eval-full eval-accept eval-focus eval-points sweep dspy promptfoo redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users create-user demo-retrieval ask demo-answers dashboards demo-monitoring logins metrics demo-cleanup
+.PHONY: help setup up up-all langfuse-off down run worker ui test test-all test-worker lint format eval eval-full eval-accept eval-focus eval-points sweep dspy promptfoo redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users create-user demo-retrieval ask demo-answers dashboards demo-monitoring logins metrics demo-cleanup \
+	backup backups restore-check restore loadtest loadtest-api security ci-check ci-accept \
+	prod-build prod-up prod-up-local prod-down prod-ps prod-logs prod-backup prod-restore-check prod-restore prod-rollback prod-versions
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -103,7 +105,7 @@ documents: ## Show every stored document and its status
 	$(UV) run python scripts/ingest_folder.py --list
 
 ui: ## Run the chat screen (Chainlit) on http://localhost:8001 (needs `make run`)
-	$(UV) run chainlit run ui/app.py --host 127.0.0.1 --port 8001 --headless
+	$(UV) run python -m ui.run --host 127.0.0.1 --port 8001 --headless
 
 test: ## Unit tests
 	$(UV) run pytest
@@ -166,3 +168,84 @@ ps: ## Show Docker services and their health
 mem: ## Show memory used by each Docker service and by Ollama
 	@docker stats --no-stream --format 'table {{.Name}}\t{{.MemUsage}}\t{{.MemPerc}}'
 	@ollama ps
+
+# ---------- Step 10: backups, load test, security, production ----------
+
+backup: ## Back up Postgres, Qdrant and uploaded files now (kept 7 days; `make backups` lists them)
+	$(UV) run python scripts/backup.py
+
+backups: ## List the backups
+	@$(UV) run python scripts/backup.py --list
+
+restore-check: ## Prove a backup works: restore it into scratch copies and compare (BACKUP=latest)
+	$(UV) run python scripts/restore.py --check $(or $(BACKUP),latest)
+
+restore: ## Put a backup back over the real data: make restore BACKUP=<folder> (stop `make run` first)
+	@test -n "$(BACKUP)" || { echo "Say which backup: make restore BACKUP=<folder from make backups>"; exit 1; }
+	$(COMPOSE) stop worker
+	$(UV) run python scripts/restore.py --live $(BACKUP); status=$$?; $(COMPOSE) start worker; exit $$status
+
+# All simulated people share this computer's IP address, so the per-IP limits are raised for the
+# test API only (per-user limits stay). Stop `make run` first; Ctrl+C stops this one.
+loadtest-api: ## Run the API for a load test (per-IP limits raised, no auto-reload)
+	RATE_LIMIT_LOGIN_IP="1000/minute" RATE_LIMIT_CHAT_IP="1000/10 seconds;6000/minute" \
+	  $(UV) run uvicorn app.main:app --host 127.0.0.1 --port 8000 --no-access-log
+
+loadtest: ## 50 people at once for 3 minutes (needs `make loadtest-api`; USERS=, MINUTES=, HOST=)
+	$(UV) run --group load python scripts/loadtest.py \
+	  $(if $(USERS),--users $(USERS)) $(if $(MINUTES),--minutes $(MINUTES)) $(if $(HOST),--host $(HOST))
+
+security: ## Check Python packages (pip-audit) and the images + repository (Trivy) for known problems
+	$(UV) run python scripts/security_check.py
+
+ci-check: ## The quick quality check GitHub runs (search quality on CPU, no language model)
+	EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu $(UV) run python -m eval.ci_check
+
+ci-accept: ## Save a new baseline for the GitHub quality check
+	EMBEDDING_DEVICE=cpu RERANKER_DEVICE=cpu $(UV) run python -m eval.ci_check --accept
+
+# Production stack (docker-compose.prod.yml). VERSION = image tag, by default the current commit.
+# LOCAL=1 adds docker-compose.prod.local.yml: the trial on this Mac (`make prod-up-local`).
+PROD := docker compose -f docker-compose.prod.yml $(if $(LOCAL),-f docker-compose.prod.local.yml)
+VERSION ?= $(shell git rev-parse --short HEAD)
+
+prod-build: ## Build the production images (api, worker, ui) tagged VERSION (default: this commit)
+	APP_VERSION=$(VERSION) $(PROD) build --pull api worker ui
+
+prod-up: ## Start the production stack with images VERSION (remembers the previous one for rollback)
+	@python3 scripts/prod_version.py set $(VERSION)
+	$(PROD) up -d --wait --remove-orphans
+	@$(PROD) ps
+
+prod-up-local: ## Trial of the production stack on this Mac at https://localhost (stop `make up` first)
+	@$(MAKE) --no-print-directory prod-up LOCAL=1 DOMAIN=localhost
+
+prod-down: ## Stop the production stack (data is kept)
+	$(PROD) down
+
+prod-ps: ## Show the production containers and their health
+	@$(PROD) ps
+
+prod-logs: ## Follow the production logs
+	$(PROD) logs -f --tail=100
+
+prod-backup: ## Production: back up now (the backup service also does it nightly)
+	$(PROD) exec backup python -m scripts.backup
+
+prod-restore-check: ## Production: prove a backup works without touching real data (BACKUP=latest)
+	$(PROD) exec backup python -m scripts.restore --check $(or $(BACKUP),latest)
+
+prod-restore: ## Production: put a backup back: make prod-restore BACKUP=<folder> (stops api/worker/ui meanwhile)
+	@test -n "$(BACKUP)" || { echo "Say which backup: make prod-restore BACKUP=<folder>"; exit 1; }
+	$(PROD) stop caddy ui worker api
+	$(PROD) exec backup python -m scripts.restore --live $(BACKUP); status=$$?; \
+	  $(PROD) up -d --wait; exit $$status
+
+prod-rollback: ## Go back to the previous images (or VERSION=<tag>); data is not changed
+	@v="$(if $(filter command line,$(origin VERSION)),$(VERSION),$$(python3 scripts/prod_version.py previous))"; \
+	  test -n "$$v" || { echo "No previous version recorded; give one: make prod-rollback VERSION=<tag> (see make prod-versions)"; exit 1; }; \
+	  docker image inspect knowledge-assistant-api:$$v >/dev/null || { echo "No images for version $$v (see make prod-versions)"; exit 1; }; \
+	  python3 scripts/prod_version.py set $$v && $(PROD) up -d --wait --remove-orphans && echo "Now running version $$v"
+
+prod-versions: ## List the production image versions on this machine (newest first)
+	@docker images knowledge-assistant-api --format '{{.Tag}}\t{{.CreatedSince}}' | grep -v '<none>'

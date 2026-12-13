@@ -1,0 +1,8 @@
+{
+  "recall_at_k": 100.0,
+  "mrr": 98.6,
+  "permission_leaks": [],
+  "questions": 50,
+  "seconds": 300.9,
+  "created": "2026-12-13T05:46:32+00:00"
+}

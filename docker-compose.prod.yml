@@ -1,0 +1,294 @@
+name: knowledge-assistant-prod
+
+# Production stack (Step 10). Start with `make prod-up`; see docs/runbooks/.
+#
+# - Only Caddy is reachable from outside (ports 80 and 443, automatic HTTPS). Grafana is bound to
+#   127.0.0.1 on the server (open it through an SSH tunnel); nothing else publishes a port.
+# - Images are tagged with APP_VERSION (from .env), so `make prod-rollback VERSION=…` can go back.
+# - Every service has a memory limit, a restart policy and a health check.
+# - Ollama is a service here (profile `ollama`: on the Linux server set COMPOSE_PROFILES=ollama in
+#   .env). For a trial on the Mac, docker-compose.prod.local.yml leaves it out and uses the Mac's
+#   own Ollama (Docker on a Mac has no GPU).
+# - Its own project name and volumes: the development data (`make up`) is never touched.
+#
+# Memory caps (a 24 GB server): ollama 8g, api 7g, worker 2.5g, qdrant 1g, postgres 1g,
+# backup 512m, ui 512m, prometheus 384m, grafana 256m, redis 256m, caddy 128m ≈ 21.5 GB.
+
+x-app-env: &app-env
+  APP_ENV: production
+  APP_VERSION: ${APP_VERSION:-dev}
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  REDIS_HOST: redis
+  REDIS_PORT: "6379"
+  QDRANT_URL: http://qdrant:6333
+  OLLAMA_BASE_URL: ${PROD_OLLAMA_URL:-http://ollama:11434}
+  OLLAMA_DOCKER_BASE_URL: ${PROD_OLLAMA_URL:-http://ollama:11434}
+  UPLOAD_DIR: /app/data/uploads
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt:
+    - no-new-privileges:true
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  caddy:
+    <<: *hardening
+    image: caddy:2.11-alpine
+    mem_limit: 128m
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    depends_on:
+      api:
+        condition: service_healthy
+      ui:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:2019/config/"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  api:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: api
+    image: knowledge-assistant-api:${APP_VERSION:-dev}
+    # bge-m3 + re-ranker + two guard models on the CPU (float32: twice the Mac's fp16) ≈ 6 GB.
+    mem_limit: 7g
+    env_file: .env
+    environment:
+      <<: *app-env
+      API_HOST: 0.0.0.0
+      API_PORT: "8000"
+      API_FORWARDED_ALLOW_IPS: "*"  # only Caddy can reach this container
+      API_MIGRATE_ON_START: "true"
+      PUBLIC_API_URL: https://${DOMAIN:-localhost}
+      METRICS_POLL_ENABLED: "true"
+    volumes:
+      - uploads:/app/data/uploads
+      - models:/models
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+
+  ui:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: ui
+    image: knowledge-assistant-ui:${APP_VERSION:-dev}
+    mem_limit: 512m
+    env_file: .env
+    environment:
+      APP_ENV: production
+      UI_HOST: 0.0.0.0
+      UI_PORT: "8001"
+      UI_API_URL: http://api:8000
+      UI_ALLOW_ORIGINS: '["https://${DOMAIN:-localhost}"]'
+      PUBLIC_API_URL: https://${DOMAIN:-localhost}
+    depends_on:
+      api:
+        condition: service_healthy
+
+  worker:
+    <<: *hardening
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: worker
+    image: knowledge-assistant-worker:${APP_VERSION:-dev}
+    mem_limit: 2560m
+    env_file: .env
+    environment:
+      <<: *app-env
+    volumes:
+      - uploads:/app/data/uploads
+      - models:/models
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy  # the API applies the database migrations first
+
+  backup:
+    <<: *hardening
+    # Same image as the API (it has pg_dump 17). Nightly backup, kept 7 days (settings backup_*).
+    image: knowledge-assistant-api:${APP_VERSION:-dev}
+    mem_limit: 512m
+    env_file: .env
+    environment:
+      <<: *app-env
+      BACKUP_DIR: /backups
+      BACKUP_PG_VIA_DOCKER: "false"
+    command: ["python", "-m", "scripts.backup", "--loop"]
+    volumes:
+      - uploads:/app/data/uploads
+      - backups:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+      qdrant:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-m", "scripts.backup", "--health"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+  qdrant:
+    <<: *hardening
+    image: qdrant/qdrant:v1.15.4
+    mem_limit: 1g
+    volumes:
+      - qdrant_data:/qdrant/storage
+    environment:
+      QDRANT__TELEMETRY_DISABLED: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/6333 && printf \"GET /readyz HTTP/1.0\\r\\n\\r\\n\" >&3 && grep -q \"200 OK\" <&3'"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  postgres:
+    <<: *hardening
+    image: postgres:17-alpine
+    mem_limit: 1g
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./infra/postgres/init:/docker-entrypoint-initdb.d:ro
+    command: ["postgres", "-c", "shared_buffers=256MB", "-c", "max_connections=100"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    <<: *hardening
+    image: redis:7-alpine
+    mem_limit: 256m
+    command: ["redis-server", "--requirepass", "${REDIS_PASSWORD}", "--appendonly", "yes",
+              "--maxmemory", "192mb", "--maxmemory-policy", "noeviction"]
+    environment:
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  ollama:
+    <<: *hardening
+    image: ollama/ollama:0.40.21
+    profiles: [ollama]
+    mem_limit: 8g
+    environment:
+      OLLAMA_KEEP_ALIVE: 24h
+    volumes:
+      - ollama_models:/root/.ollama
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+  ollama-pull:
+    # One-shot: downloads the language model into the ollama volume, then exits.
+    image: ollama/ollama:0.40.21
+    profiles: [ollama]
+    mem_limit: 256m
+    restart: "no"
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["ollama", "pull", "${LLM_MODEL:-qwen3:8b}"]
+    depends_on:
+      ollama:
+        condition: service_healthy
+
+  prometheus:
+    <<: *hardening
+    image: prom/prometheus:v3.5.0
+    mem_limit: 384m
+    command:
+      - --config.file=/etc/prometheus/prometheus.prod.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+    volumes:
+      - ./infra/prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:9090/-/ready"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+  grafana:
+    <<: *hardening
+    image: grafana/grafana:12.1.1
+    mem_limit: 256m
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+    ports:
+      - "127.0.0.1:3000:3000"  # server only: open through an SSH tunnel
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  caddy_data:
+  caddy_config:
+  uploads:
+  models:
+  backups:
+  qdrant_data:
+  postgres_data:
+  redis_data:
+  ollama_models:
+  prometheus_data:
+  grafana_data:

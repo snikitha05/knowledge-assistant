@@ -1,0 +1,39 @@
+# Caddy: the only door into the production stack (Step 10). HTTPS is automatic:
+#   DOMAIN=localhost        → Caddy's own local certificate (a trial on the Mac; the browser
+#                             warns once because it doesn't know Caddy's local authority)
+#   DOMAIN=chat.example.com → a free Let's Encrypt certificate, renewed automatically
+#                             (the name must point at this server and ports 80/443 be open)
+{
+	admin 127.0.0.1:2019
+}
+
+{$DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Never public: Prometheus numbers, the interactive API docs and the readiness details.
+	@private path /metrics /metrics/* /docs /docs/* /redoc /openapi.json /ready
+	respond @private "Not found" 404
+
+	# REST API (login, chat, documents…) and its liveness check.
+	@api path /api/* /health
+	reverse_proxy @api api:8000 {
+		flush_interval -1  # stream answers word by word
+	}
+
+	# Everything else is the chat screen (Chainlit, incl. its websocket and the Sign up page).
+	reverse_proxy ui:8001
+
+	log {
+		output stdout
+		format json
+	}
+}

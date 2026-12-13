@@ -1,0 +1,127 @@
+# Runs on every push and pull request (Step 10). Four checks, side by side:
+#   1. Lint and unit tests
+#   2. Red team: every attack in eval/redteam.jsonl against the real guardrail models
+#   3. Quick quality check: search quality of the 50 quick golden questions with the real
+#      bge-m3 + re-ranker on the CPU (no language model: GitHub's free machines can't run
+#      qwen3:8b; the full answer evaluation is `make eval` on the Mac)
+#   4. Security: Python packages (pip-audit), repository secrets/misconfigurations (Trivy)
+# The production images are built and scanned by images.yml (weekly and when they change).
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UV_FROZEN: "1"
+  PYTHONUNBUFFERED: "1"
+  HF_HOME: ${{ github.workspace }}/.hf
+  HF_HUB_DISABLE_TELEMETRY: "1"
+  APP_ENV: ci
+
+jobs:
+  tests:
+    name: Lint and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - name: Install
+        run: uv sync
+      - name: Lint (ruff)
+        run: |
+          uv run ruff check .
+          uv run ruff format --check .
+      - name: Unit tests (pytest)
+        run: uv run pytest -q -p no:cacheprovider
+
+  redteam:
+    name: Red team (guardrails)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - name: Guardrail models (cached)
+        uses: actions/cache@v4
+        with:
+          path: .hf
+          key: hf-guard-models-v1
+      - name: Install
+        run: uv sync
+      - name: Red team
+        run: uv run pytest tests/redteam -m redteam -q -p no:cacheprovider
+      - name: Keep the scorecard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: redteam-results
+          path: eval/results/redteam_*.json
+          if-no-files-found: ignore
+
+  quality:
+    name: Quick quality check (search)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      EMBEDDING_DEVICE: cpu
+      RERANKER_DEVICE: cpu
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - name: Search models (cached)
+        uses: actions/cache@v4
+        with:
+          path: .hf
+          key: hf-search-models-v1
+      - name: Install
+        run: uv sync
+      - name: Search quality vs baseline (recall@5, MRR, permission leaks)
+        run: uv run python -m eval.ci_check
+      - name: Keep the details
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-check
+          path: data/ci_check.json
+          if-no-files-found: ignore
+
+  security:
+    name: Security (packages, secrets)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - name: Install settings only
+        run: uv venv && uv pip install pydantic-settings
+      - name: pip-audit and Trivy (repository)
+        run: .venv/bin/python scripts/security_check.py --skip-images
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-reports
+          path: data/security
+          if-no-files-found: ignore

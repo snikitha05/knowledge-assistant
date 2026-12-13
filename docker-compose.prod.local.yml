@@ -1,0 +1,36 @@
+# A trial of the production stack on this Mac (`make prod-up-local`), added on top of
+# docker-compose.prod.yml:
+# - no Ollama container (Docker on a Mac has no GPU): containers use the Mac's own Ollama;
+# - DOMAIN=localhost → https://localhost with Caddy's own local certificate;
+# - smaller memory caps, because Docker Desktop has 8 GB here (stop `make up` first);
+# - the API reads the models the Mac already downloaded (read-only), instead of fetching 5 GB.
+services:
+  api:
+    mem_limit: 6g
+    environment:
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OLLAMA_DOCKER_BASE_URL: http://host.docker.internal:11434
+      HF_HUB_OFFLINE: "1"
+      HF_HOME: /mac-models  # its own path: a mount inside the shared `models` volume would be root-owned
+    volumes:
+      - uploads:/app/data/uploads
+      - ${HOME}/.cache/huggingface:/mac-models:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+  worker:
+    mem_limit: 2g
+    environment:
+      OLLAMA_BASE_URL: http://host.docker.internal:11434
+      OLLAMA_DOCKER_BASE_URL: http://host.docker.internal:11434
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+  backup:
+    mem_limit: 256m
+  prometheus:
+    profiles: [monitoring]  # left out of the Mac trial to save memory
+  grafana:
+    profiles: [monitoring]
+  qdrant:
+    mem_limit: 640m
+  postgres:
+    mem_limit: 512m

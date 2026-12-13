@@ -15,6 +15,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import ui.otel_compat  # noqa: E402  (before Chainlit: see that file)
+
+ui.otel_compat.apply()  # also keeps the import sorter from moving it below Chainlit
+
 import chainlit as cl  # noqa: E402
 import httpx  # noqa: E402
 

@@ -17,7 +17,6 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.core.access import AccessDenied, AccessScope
 from app.core.config import Settings, get_settings
-from app.core.db import get_session
 from app.core.db import get_sessionmaker as _get_sessionmaker
 from app.core.models import User
 from app.core.security import TokenError, decode_access_token
@@ -107,17 +106,29 @@ def demo_expired(user: User) -> bool:
     return bool(user.expires_at and user.expires_at <= datetime.now(UTC))
 
 
+def get_db_sessionmaker() -> async_sessionmaker[AsyncSession]:
+    """Sessions for work that outlives the request (streamed answers, background indexing)."""
+    return _get_sessionmaker()
+
+
 async def get_current_user(
     token: str | None = Depends(oauth2_scheme),
-    session: AsyncSession = Depends(get_session),
+    sm: async_sessionmaker[AsyncSession] = Depends(get_db_sessionmaker),
 ) -> CurrentUser:
+    """The logged-in user, read from the database with a short session of its own.
+
+    Not the request's `get_session`: a dependency's session stays open until the response has
+    been sent, so a streamed answer would hold a database connection for the whole answer.
+    Under load (Step 10, 50 people at once) that emptied the connection pool and every other
+    request failed after 30 s."""
     if not token:
         raise unauthorized()
     try:
         username = decode_access_token(token)
     except TokenError as exc:
         raise unauthorized(str(exc)) from exc
-    return await load_user(session, username)
+    async with sm() as session:
+        return await load_user(session, username)
 
 
 async def require_document_admin(
@@ -131,11 +142,6 @@ async def require_document_admin(
             + ", ".join(settings.document_admin_roles),
         )
     return user
-
-
-def get_db_sessionmaker() -> async_sessionmaker[AsyncSession]:
-    """Sessions for work that outlives the request (streamed answers, background indexing)."""
-    return _get_sessionmaker()
 
 
 def get_answer_pipeline():

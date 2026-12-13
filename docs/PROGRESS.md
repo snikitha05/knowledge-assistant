@@ -1,6 +1,6 @@
 # Progress
 
-**Current status:** Step 9b (My documents + Sign up) complete. Next: **Step 10: Deployment**.
+**Current status:** Step 10, first half (production packaging, backups, load test, security, runbooks, GitHub CI) complete. Next: **Step 10, second half: cloud server, public HTTPS address, deploy over SSH**.
 
 ## Checklist
 - [x] Setup: tools installed, models chosen, git initialised, plan written (2026-12-11)
@@ -19,6 +19,10 @@
 - [x] Step 9: Prompt optimisation (versioned prompts, promptfoo, DSPy, settings sweep) (2026-12-12)
 - [x] Step 9b: My documents (private per-user uploads, limits, file-type checks, delete) and Sign up with demo accounts (2026-12-13)
 - [ ] Step 10: Deployment (production Dockerfiles, CI/CD, HTTPS cloud server, backups, runbooks)
+  - [x] 10a: production images, `docker-compose.prod.yml` + Caddy HTTPS (tried at https://localhost), nightly backups
+        with a tested restore, 50-user load test, security check, 4 runbooks, private GitHub repo with CI (2026-12-13)
+  - [ ] 10b: cloud server (Oracle Always Free or VPS), domain, public `https://…`, CD (images to GHCR, deploy over SSH),
+        remaining runbooks (deploy, rotate secrets, add a user, alerts)
 
 ## Notes / decisions log
 - **2026-12-11, machine:** macOS 27, Apple Silicon, 16 GB RAM, 342 GB free. Git, Docker (8 GB allotted) and Make were already installed.
@@ -240,3 +244,37 @@
     Red team 115/115 stopped, 60/60 normal. Eval quick gate PASS, every score unchanged vs baseline.
   - Not checked by clicking in a browser (no browser tool in this session); the sign-up page was tested
     with real form posts against the running chat screen and API.
+- **2026-12-13, Step 10a done (first half of Step 10: everything before the cloud server).**
+  - **Production images** (`docker/Dockerfile`, targets api / worker / ui): multi-stage, Debian 13 slim with security
+    updates, non-root user `app`, health checks; api 3.2 GB, worker 3.5 GB (CPU PyTorch, Docling, Tesseract), ui 0.75 GB.
+  - **`docker-compose.prod.yml`**: Caddy (only open ports 80/443, automatic HTTPS, security headers, `/metrics`
+    `/docs` `/openapi.json` `/ready` hidden), api, ui, worker, backup, qdrant, postgres, redis, prometheus, grafana
+    (server-local), ollama (profile). Memory caps ≈ 21.5 GB for a 24 GB server.
+  - **Trial on this Mac** (`make prod-up-local`): all containers healthy; https://localhost serves the chat screen
+    (Caddy's local certificate), http redirects to https; the Mac's backup was restored into the empty production
+    stack (`make prod-restore`) and staff_member got a cited answer through HTTPS, the salary question was refused,
+    a signed file link opened. API container ~2.3 GB after answering on the CPU.
+  - **Backups** (`make backup`, nightly `backup` service, 7 days): Postgres dump + Qdrant snapshot + uploaded files +
+    manifest (checksums, counts). Restore checks checksums first; `restore-check` proves a backup in scratch copies.
+    Tested: real data 16 documents / 82 passages / 16 files / 128 messages restored and matched; live restore brings
+    back a deleted user, passages and file (integration test on throw-away copies); a damaged backup is refused.
+  - **Load test** (Locust, 50 people, 3 min, `docs/loadtest/`): the first run found a real bug: 37% of requests failed
+    because every request kept a database connection until its streamed answer ended. Fixed (`get_current_user` uses
+    its own short session; pool size settings `db_pool_*`). Re-run: **0 of 296 requests failed**; non-chat requests
+    0.1-5 s; one local qwen3:8b answers ~20 questions a minute, so 50 people asking non-stop wait ~4 min for an answer.
+    Note for 10b: a CPU-only server (Oracle ARM) will answer much more slowly than this Mac's GPU.
+  - **Security** (`make security`): pip-audit found 2 denial-of-service bugs in OpenTelemetry 1.44 (trace headers):
+    upgraded to 1.45.3 with a small Chainlit compatibility shim (`ui/otel_compat.py`). Trivy found HIGH Debian
+    package issues in the images: moved to Debian 13 + updates → 0 fixable HIGH/CRITICAL. Repository: no secrets or
+    misconfigurations; gitleaks over the whole git history: no leaks. Details: `docs/security.md`.
+  - **Runbooks** (`docs/runbooks/`): restart, restore a backup, add documents in bulk, roll back a bad update
+    (`make prod-rollback` returns to the previous image version; data untouched).
+  - **GitHub**: `gh` installed (checksum verified) and logged in; private repository; `.github/workflows/ci.yml` runs
+    lint + unit tests, red team, quick quality check (search quality on CPU vs `eval/reports/baseline_ci.json`:
+    recall@5 100, MRR 98.6, 0 leaks — same as the full eval baseline) and security on every push;
+    `images.yml` builds and scans the images weekly / when they change (free plan: 2,000 minutes a month).
+  - Not done here (needs the cloud server, Step 10b): public address with a real certificate, CD to the server,
+    Qdrant API key (Qdrant isn't reachable from outside in production), remaining runbooks.
+  - Tests: 882 unit (new: production files, Caddy, start-up helpers, versions, runbook commands, backups, CI check,
+    load-test report, security exceptions), 1135 in `make test-all` (incl. 3 backup/restore integration tests, red
+    team 115/115 attacks stopped, 60/60 normal), 27 worker. Lint clean.

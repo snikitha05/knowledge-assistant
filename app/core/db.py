@@ -19,7 +19,9 @@ class Base(DeclarativeBase):
 
 def make_engine(settings: Settings | None = None) -> AsyncEngine:
     s = settings or get_settings()
-    return create_async_engine(s.database_url, pool_pre_ping=True, pool_size=5, max_overflow=5)
+    return create_async_engine(s.database_url, pool_pre_ping=True, pool_size=s.db_pool_size,
+                               max_overflow=s.db_pool_max_overflow,
+                               pool_timeout=s.db_pool_timeout_seconds)  # fmt: skip
 
 
 def make_sessionmaker(engine: AsyncEngine) -> async_sessionmaker[AsyncSession]:

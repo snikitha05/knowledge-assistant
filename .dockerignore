@@ -1,9 +1,17 @@
-.venv
-.git
+# Kept out of every image (docker/Dockerfile, worker/Dockerfile): secrets, data, caches, and
+# what only development needs.
 .env
 .env.*
+.git
+.github
+.venv
 data
+backups
 **/__pycache__
 .pytest_cache
 .ruff_cache
+.files
 eval/results
+eval/reports
+docs
+*.log

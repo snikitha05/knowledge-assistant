@@ -1,0 +1,52 @@
+# Builds the three production images and scans them with Trivy (Step 10).
+# Large and slow (~20 min), so it runs only every Monday (new vulnerabilities get published all
+# the time), when something the images are made from changes on `main`, or by hand
+# (Actions tab → Images → Run workflow). Private repositories have 2,000 free minutes a month.
+name: Images
+
+on:
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - docker/**
+      - pyproject.toml
+      - uv.lock
+      - .github/workflows/images.yml
+
+concurrency:
+  group: images-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    name: Production images (build + scan)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - name: Make room (the images are large)
+        run: sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.12"
+      - name: Build
+        run: |
+          cp .env.example .env
+          APP_VERSION=ci docker compose -f docker-compose.prod.yml build --pull api worker ui
+      - name: Scan the images (Trivy)
+        run: |
+          uv venv && uv pip install pydantic-settings
+          .venv/bin/python scripts/security_check.py --skip-packages --skip-repo --version ci
+      - name: Keep the reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: image-security-reports
+          path: data/security
+          if-no-files-found: ignore

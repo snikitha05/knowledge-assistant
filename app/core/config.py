@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     postgres_db: str = "knowledge"
     postgres_user: str = "knowledge"
     postgres_password: SecretStr = SecretStr("")
+    # Connection pool of each process (API, worker, scripts). Postgres allows 50 (dev) / 100 (prod).
+    db_pool_size: int = 10
+    db_pool_max_overflow: int = 10
+    db_pool_timeout_seconds: float = 30.0
 
     # --- Redis ---
     redis_host: str = "localhost"
@@ -596,6 +600,81 @@ class Settings(BaseSettings):
     eval_price_per_million_output_tokens: float = 0.0
     eval_currency: str = "£"
     eval_worst_questions: int = 10  # how many weak answers the scorecard lists
+
+    # --- Quick quality check in GitHub Actions (Step 10) ---
+    # GitHub's free runners can't run qwen3:8b, so CI checks the search half of the quick golden
+    # questions with the real bge-m3 + re-ranker (on the CPU) over the 72 real indexed passages
+    # (tests/redteam/corpus.json, in-memory Qdrant): recall@k, MRR and permission leaks, against
+    # its own committed baseline. The full answer evaluation stays `make eval` on the Mac.
+    ci_check_corpus_path: Path = Path("tests/redteam/corpus.json")
+    ci_check_baseline_path: Path = Path("eval/reports/baseline_ci.json")
+    ci_check_report_path: Path = Path("data/ci_check.json")
+    ci_check_gated_metrics: list[str] = ["recall_at_k", "mrr"]
+    ci_check_max_drop_points: float = 2.0  # FAIL if a gated metric falls by more than this
+    ci_check_min_scores: dict[str, float] = {"recall_at_k": 90.0, "mrr": 85.0}
+
+    # --- Production deployment (Step 10) ---
+    # The public name Caddy serves with HTTPS ("localhost" = Caddy's own local certificate, for a
+    # trial on the Mac; a real name = a free Let's Encrypt certificate, renewed automatically).
+    domain: str = "localhost"
+    app_version: str = (
+        "dev"  # image tag in docker-compose.prod.yml; `make prod-rollback` changes it
+    )
+    # Only Caddy can reach the API container (internal network), so it may set X-Forwarded-*.
+    api_forwarded_allow_ips: str = "127.0.0.1"
+    api_graceful_shutdown_seconds: int = 30
+    api_migrate_on_start: bool = False  # the API container applies migrations before starting
+    ui_allow_origins: list[str] = []  # extra addresses the chat screen is opened from
+    healthcheck_timeout_seconds: float = 4.0
+
+    # --- Backups (Step 10) ---
+    # One folder per backup: Postgres dump, Qdrant snapshot, uploaded files, manifest.json with
+    # checksums and counts. Kept for backup_keep_days; the `backup` service runs nightly.
+    backup_dir: Path = Path("backups")
+    backup_keep_days: int = 7
+    backup_hour_utc: int = 2
+    backup_minute_utc: int = 30
+    backup_include_uploads: bool = True
+    # On the Mac, pg_dump / pg_restore run inside the development Postgres container (the Mac has
+    # no PostgreSQL tools); the production `backup` container has its own (False there).
+    backup_pg_via_docker: bool = True
+    backup_compose_service: str = "postgres"
+    backup_qdrant_timeout_seconds: float = 600.0
+    # The restore check restores into these scratch copies, never over the real data.
+    backup_check_database: str = "knowledge_restore_check"
+    backup_check_collection_suffix: str = "_restore_check"
+
+    # --- Load test (Step 10, `make loadtest`) ---
+    loadtest_host: str = "http://localhost:8000"
+    loadtest_users: int = 50
+    loadtest_spawn_rate: float = 5.0  # users started per second
+    loadtest_minutes: float = 3.0
+    loadtest_user_prefix: str = "loadtest_"  # temporary accounts, deleted after the run
+    loadtest_roles: list[str] = ["staff"]
+    loadtest_departments: list[str] = ["General", "IT"]
+    loadtest_wait_min_seconds: float = 5.0  # "reading time" between a user's actions
+    loadtest_wait_max_seconds: float = 20.0
+    loadtest_chat_timeout_seconds: float = 600.0
+    loadtest_report_dir: Path = Path("docs/loadtest")
+    loadtest_questions: list[str] = [
+        "What should I do if my laptop is stolen?",
+        "What is the VPN server address?",
+        "When is the Manchester office closed, and why?",
+        "Which days are the office anchor days?",
+        "What is the notice period after probation?",
+        "How quickly will IT respond to a P1 incident?",
+        "What is the minimum password length?",
+    ]  # fmt: skip
+
+    # --- Security check (Step 10, `make security`) ---
+    security_trivy_image: str = "aquasec/trivy:0.77.0"
+    security_severity: str = "HIGH,CRITICAL"
+    security_images: list[str] = [
+        "knowledge-assistant-api", "knowledge-assistant-worker", "knowledge-assistant-ui",
+    ]  # fmt: skip
+    security_report_dir: Path = Path("data/security")
+    # pip-audit advisories accepted on purpose (each explained in docs/security.md).
+    security_pip_audit_ignore: list[str] = []
 
     # --- Prompts ---
     prompts_dir: Path = Path("prompts")
