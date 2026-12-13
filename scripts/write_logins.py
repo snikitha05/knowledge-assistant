@@ -14,14 +14,27 @@ sys.path.insert(0, str(ROOT))
 from app.core.config import get_settings  # noqa: E402
 
 
+def signup_text(s) -> str:
+    code = s.signup_invite_code.get_secret_value()
+    if not (s.signup_enabled and code):
+        return "Sign up (demo accounts)   closed (no invite code set; run `make setup`)"
+    return f"""Sign up (demo accounts)   http://localhost:{s.ui_port}{s.ui_signup_path}
+    invite code: {code}
+    Share the link and this code with the people you invite. Their account sees the
+    General and IT documents plus their own files, and is deleted after {s.demo_account_days} days.
+    Link that fills the code in: http://localhost:{s.ui_port}{s.ui_signup_path}?code={code}"""
+
+
 def render(s) -> str:
     users = "\n".join(f"    {u['username']:<14} password: {u['password']:<18} ({u['display_name']})"
                       for u in s.demo_users)  # fmt: skip
     return f"""Knowledge Assistant: addresses and logins (this Mac only)
 Keep this file private. It is not saved in git.
 
-Chat screen        http://localhost:8001
+Chat screen        http://localhost:{s.ui_port}
 {users}
+
+{signup_text(s)}
 
 Grafana (dashboards and alerts)   {s.grafana_url}
     username: {s.grafana_admin_user}

@@ -3,9 +3,13 @@
 The filter is always applied *inside* the Qdrant query (both dense and sparse searches), so a
 passage the user may not read is never even a candidate. It is never applied afterwards.
 
-A passage is readable when BOTH hold:
+A company passage (no `owner_id`) is readable when BOTH hold:
 - one of the user's roles is in the passage's `allowed_roles`, or the passage allows "all";
 - the passage's department is one of the user's departments, or the user has "all" departments.
+
+A private passage ("My documents", Step 9b: `owner_id` is set) is readable by its owner only.
+No role or department reaches it, not even an admin with every department. Private passages
+also carry no allowed roles, so the company rule could not match them even on its own.
 """
 
 from dataclasses import dataclass
@@ -20,6 +24,7 @@ from app.core.models import User
 from app.core.security import hash_password, verify_password
 
 log = get_logger(__name__)
+OWNER_KEY = "owner_id"  # payload field of private passages
 
 
 class AccessDenied(Exception):
@@ -37,10 +42,14 @@ class AccessScope:
     username: str
     roles: tuple[str, ...]
     departments: tuple[str, ...]
+    # The user's id: their own private files are searched too. None = company documents only
+    # (evaluation, `make search`).
+    user_id: str | None = None
 
     @classmethod
-    def of(cls, username: str, roles, departments) -> "AccessScope":
-        scope = cls(username, _norm(roles), _norm(departments))
+    def of(cls, username: str, roles, departments, user_id=None) -> "AccessScope":
+        uid = str(user_id).strip() if user_id else None
+        scope = cls(username, _norm(roles), _norm(departments), uid or None)
         if not scope.roles or not scope.departments:
             raise AccessDenied(f"user '{username}' has no roles or no departments")
         return scope
@@ -50,11 +59,16 @@ class AccessScope:
         return s.all_departments.lower() in self.departments
 
     def cache_key_part(self) -> str:
-        return f"roles={','.join(self.roles)};departments={','.join(self.departments)}"
+        # The user id is part of the key: two people with the same roles have different files.
+        return (f"roles={','.join(self.roles)};departments={','.join(self.departments)};"
+                f"owner={self.user_id or '-'}")  # fmt: skip
 
     def can_read(self, payload: dict, settings: Settings | None = None) -> bool:
         """The same rule as `qdrant_filter`, for checking results in tests and logs."""
         s = settings or get_settings()
+        owner = payload.get("owner_id")
+        if owner:
+            return self.user_id is not None and str(owner) == self.user_id
         allowed = {str(r).lower() for r in payload.get("allowed_roles", [])}
         role_ok = s.everyone_role.lower() in allowed or bool(allowed & set(self.roles))
         dept = str(payload.get("department", "")).lower()
@@ -62,12 +76,24 @@ class AccessScope:
         return role_ok and dept_ok
 
     def qdrant_filter(self, settings: Settings | None = None) -> models.Filter:
+        """(company passage AND role AND department) OR (my own private passage)."""
         s = settings or get_settings()
+        company = self._company_filter(s)
+        if not self.user_id:
+            return company
+        mine = models.Filter(
+            must=[models.FieldCondition(key=OWNER_KEY, match=models.MatchValue(value=self.user_id))]
+        )
+        return models.Filter(should=[company, mine])
+
+    def _company_filter(self, s: Settings) -> models.Filter:
         must: list[models.Condition] = [
+            # Company passages have no owner (older points have no such field at all).
+            models.IsEmptyCondition(is_empty=models.PayloadField(key=OWNER_KEY)),
             models.FieldCondition(
                 key="allowed_roles",
                 match=models.MatchAny(any=sorted({*self.roles, s.everyone_role.lower()})),
-            )
+            ),
         ]
         if not self.all_departments(s):
             # Department names are stored as written ("HR"); match the configured spelling.
@@ -88,7 +114,7 @@ async def load_scope(sessionmaker: async_sessionmaker[AsyncSession], username: s
         raise AccessDenied(f"unknown user '{username}'")
     if not user.is_active:
         raise AccessDenied(f"user '{username}' is not active")
-    return AccessScope.of(user.username, user.roles, user.departments)
+    return AccessScope.of(user.username, user.roles, user.departments, user.id)
 
 
 async def seed_users(

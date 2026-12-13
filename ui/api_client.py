@@ -66,6 +66,24 @@ async def login(base_url: str, username: str, password: str, timeout: float = 30
     return check(resp).json()
 
 
+async def signup(base_url: str, username: str, password: str, invite_code: str,
+                 display_name: str | None = None, timeout: float = 30.0) -> dict:  # fmt: skip
+    """Create a demo account. Returns {"access_token", "user", ...}; raises ApiError."""
+    async with httpx.AsyncClient(base_url=base_url, timeout=timeout) as client:
+        resp = await client.post("/api/v1/auth/signup", json={
+            "username": username, "password": password, "invite_code": invite_code,
+            "display_name": display_name,
+        })  # fmt: skip
+    if resp.status_code >= 400:
+        raise ApiError(resp.status_code, error_message(resp))
+    return resp.json()
+
+
+async def signup_info(base_url: str, timeout: float = 10.0) -> dict:
+    async with httpx.AsyncClient(base_url=base_url, timeout=timeout) as client:
+        return check(await client.get("/api/v1/auth/signup")).json()
+
+
 @dataclass
 class Api:
     base_url: str
@@ -121,3 +139,21 @@ class Api:
 
     async def documents(self) -> list[dict]:
         return await self._get("/api/v1/documents")  # type: ignore[return-value]
+
+    # ---------- My documents (Step 9b) ----------
+
+    async def my_upload(self, path: Path, filename: str, content_type: str | None = None) -> dict:
+        async with self._client() as c:
+            with open(path, "rb") as fh:
+                resp = await c.post(
+                    "/api/v1/my/documents",
+                    files={"file": (filename, fh, content_type or "application/octet-stream")},
+                )
+        return check(resp).json()
+
+    async def my_documents(self) -> dict:
+        return await self._get("/api/v1/my/documents")  # type: ignore[return-value]
+
+    async def my_delete(self, document_id: str) -> dict:
+        async with self._client() as c:
+            return check(await c.delete(f"/api/v1/my/documents/{document_id}")).json()

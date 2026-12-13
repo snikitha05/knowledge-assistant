@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
 log = get_logger(__name__)
 _POINT_NAMESPACE = uuid.UUID("5b0f6a52-9d7e-4c1e-8f4b-2f1d6c0a9e11")
-KEYWORD_INDEXES = ("doc_id", "department", "allowed_roles", "kind")
+KEYWORD_INDEXES = ("doc_id", "department", "allowed_roles", "kind", "owner_id")
 INTEGER_INDEXES = ("doc_version",)
 EVERYONE_ROLE = "all"
 
@@ -72,6 +72,7 @@ class VectorStore:
                     f"Qdrant collection '{self.collection}' has dense size {size}, expected "
                     f"{s.embedding_dense_dim}. Delete it and re-index."
                 )
+            self._add_missing_indexes(set((info.payload_schema or {}).keys()))
             return False
         self.client.create_collection(
             self.collection,
@@ -82,16 +83,20 @@ class VectorStore:
             },
             sparse_vectors_config={self.sparse: models.SparseVectorParams()},
         )
-        for name in KEYWORD_INDEXES:
-            self.client.create_payload_index(
-                self.collection, name, models.PayloadSchemaType.KEYWORD
-            )
-        for name in INTEGER_INDEXES:
-            self.client.create_payload_index(
-                self.collection, name, models.PayloadSchemaType.INTEGER
-            )
+        self._add_missing_indexes(set())
         log.info("qdrant_collection_created", collection=self.collection)
         return True
+
+    def _add_missing_indexes(self, existing: set[str]) -> None:
+        """Payload indexes; ones added in later steps (e.g. owner_id) are created on old
+        collections too."""
+        wanted = [(n, models.PayloadSchemaType.KEYWORD) for n in KEYWORD_INDEXES]
+        wanted += [(n, models.PayloadSchemaType.INTEGER) for n in INTEGER_INDEXES]
+        for name, kind in wanted:
+            if name not in existing:
+                self.client.create_payload_index(self.collection, name, kind)
+                if existing:
+                    log.info("qdrant_payload_index_added", field=name)
 
     # ---------- writing ----------
 

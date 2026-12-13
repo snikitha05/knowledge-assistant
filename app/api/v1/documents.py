@@ -2,18 +2,19 @@
 and upload job status.
 
 - Everyone logged in sees only the documents they may read (same rule as search:
-  role AND department, see app/core/access.py).
-- Uploading and deleting need one of `document_admin_roles` (default: admin).
+  role AND department, see app/core/access.py), plus their own private files.
+- Uploading and deleting company documents need one of `document_admin_roles` (default: admin).
+- A private file ("My documents", app/api/v1/my_documents.py) exists only for its owner: every
+  route here answers 404 for anyone else, admins included.
 - Uploads are only stored and queued here; the background worker parses them, then the API
   indexes them for search (app/api/auto_index.py).
 """
 
-import asyncio
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from app.api.auto_index import schedule_index
@@ -26,10 +27,11 @@ from app.api.deps import (
     require_document_admin,
     unauthorized,
 )
+from app.api.removal import DocumentBusy, remove_document
 from app.core.config import Settings, get_settings
 from app.core.db import get_session
 from app.core.logging import get_logger
-from app.core.models import DocStatus, Document, IngestionJob, JobStatus
+from app.core.models import DocStatus, Document, IngestionJob
 from app.core.queue import get_queue
 from app.core.security import TokenError, decode_access_token, decode_file_token
 from app.ingestion.service import UploadError, submit_file, submit_url
@@ -46,7 +48,6 @@ STATUS_LABELS = {
     "duplicate": "duplicate",
     "skipped_unchanged": "unchanged, skipped",
 }
-BUSY = {JobStatus.QUEUED, JobStatus.PROCESSING}
 
 
 def iso(dt) -> str | None:
@@ -94,12 +95,23 @@ def doc_out(doc: Document, last_job: IngestionJob | None) -> dict:
         "error": doc.error,
         "source_url": doc.source_url,
         "uploaded_by": doc.uploaded_by,
+        "private": doc.owner_id is not None,
+        "size_bytes": doc.size_bytes,
         "updated_at": iso(doc.updated_at),
     }
 
 
 def can_read(user: CurrentUser, doc: Document) -> bool:
-    return user.scope.can_read({"allowed_roles": doc.allowed_roles, "department": doc.department})
+    owner = str(doc.owner_id) if doc.owner_id else None
+    payload = {"allowed_roles": doc.allowed_roles, "department": doc.department, "owner_id": owner}
+    return user.scope.can_read(payload)
+
+
+def may_manage(user: CurrentUser, doc: Document, settings: Settings | None = None) -> bool:
+    """Admins manage company documents; a private file only ever belongs to its owner."""
+    if doc.owner_id is not None:
+        return doc.owner_id == user.id
+    return user.is_document_admin(settings)
 
 
 async def latest_jobs(session: AsyncSession) -> dict[uuid.UUID, IngestionJob]:
@@ -118,7 +130,7 @@ async def readable_doc(
 ) -> Document:
     """The document, or 404 (also when the user may not read it: its existence is not revealed)."""
     doc = await session.get(Document, document_id)
-    if doc is None or not (can_read(user, doc) or user.is_document_admin()):
+    if doc is None or not (can_read(user, doc) or may_manage(user, doc)):
         raise HTTPException(404, "Document not found")
     return doc
 
@@ -169,14 +181,20 @@ async def list_documents(
     session: AsyncSession = Depends(get_session),
     settings: Settings = Depends(get_settings),
 ) -> list[dict]:
-    """Admins (`document_admin_roles`) see every document, including failed and duplicate
-    uploads, so they can manage them. Everyone else sees only the processed documents
-    they may read."""
-    docs = (await session.execute(select(Document).order_by(Document.filename))).scalars().all()
-    admin = user.is_document_admin(settings)
+    """Admins (`document_admin_roles`) see every company document, including failed and
+    duplicate uploads, so they can manage them. Everyone else sees only the processed documents
+    they may read. Private files are listed for their owner only (marked `private`)."""
+    docs = (
+        await session.execute(
+            select(Document)
+            .where(or_(Document.owner_id.is_(None), Document.owner_id == user.id))
+            .order_by(Document.filename)
+        )
+    ).scalars().all()  # fmt: skip
     jobs = await latest_jobs(session)
     return [doc_out(d, jobs.get(d.id)) for d in docs
-            if (admin or (can_read(user, d) and d.status == DocStatus.DONE))]  # fmt: skip
+            if may_manage(user, d, settings) or (can_read(user, d) and d.status == DocStatus.DONE)
+            ]  # fmt: skip
 
 
 @router.get("/documents/{document_id}", summary="One document's details and upload history")
@@ -258,58 +276,25 @@ async def delete_document(
     settings: Settings = Depends(get_settings),
 ) -> dict:
     """Removes the document from search (Qdrant), the database (with its upload history) and
-    the stored files no other document uses, and clears cached search results."""
-    from app.retrieval.cache import RetrievalCache, make_redis
-    from app.retrieval.vector_store import VectorStore
-
+    the stored files no other document uses, and clears cached search results. Someone's
+    private file can only be deleted by its owner (`DELETE /my/documents/{id}`)."""
     doc = await session.get(Document, document_id)
-    if doc is None:
+    if doc is None or not may_manage(user, doc, settings):
         raise HTTPException(404, "Document not found")
-    jobs = (
-        (await session.execute(select(IngestionJob).where(IngestionJob.document_id == doc.id)))
-        .scalars()
-        .all()
-    )
-    if any(j.status in BUSY for j in jobs):
-        raise HTTPException(409, "This document is still being processed. Try again in a minute.")
-    paths = {p for p in [doc.storage_path, *(j.storage_path for j in jobs)] if p}
+    return await delete_or_409(session, doc, user, settings)
 
-    await asyncio.to_thread(VectorStore(settings=settings).delete_document, str(doc.id))
-    filename = doc.filename
-    await session.delete(doc)  # upload jobs go with it (ON DELETE CASCADE)
-    await session.commit()
 
-    still_used = set()
-    if paths:
-        still_used = set(
-            (
-                await session.execute(
-                    select(Document.storage_path).where(Document.storage_path.in_(paths))
-                )
-            ).scalars()
-        ) | set(
-            (
-                await session.execute(
-                    select(IngestionJob.storage_path).where(IngestionJob.storage_path.in_(paths))
-                )
-            ).scalars()
-        )
-    root = settings.upload_dir.resolve()
-    removed_files = 0
-    for rel in paths - still_used:
-        path = (root / rel).resolve()
-        if path.is_relative_to(root) and path.is_file():
-            path.unlink()
-            removed_files += 1
-
-    redis = make_redis(settings)
+async def delete_or_409(session: AsyncSession, doc: Document, user: CurrentUser,
+                        settings: Settings) -> dict:  # fmt: skip
     try:
-        await RetrievalCache(redis, settings).invalidate()
-    finally:
-        await redis.aclose()
-    log.info("document_deleted", user=user.username, filename=filename, files=removed_files)
-    return {"deleted": True, "id": str(document_id), "filename": filename,
-            "files_removed": removed_files}  # fmt: skip
+        out = await remove_document(session, doc, settings)
+    except DocumentBusy as exc:
+        raise HTTPException(
+            409, "This document is still being processed. Try again in a minute."
+        ) from exc
+    log.info("document_deleted", user=user.username, filename=out["filename"],
+             files=out["files_removed"])  # fmt: skip
+    return out
 
 
 @router.get("/jobs/{job_id}", summary="Status of an upload job")
@@ -319,7 +304,13 @@ async def get_job(
     session: AsyncSession = Depends(get_session),
 ) -> dict:
     job = await session.get(IngestionJob, job_id)
-    if job is None or not (user.is_document_admin() or job.uploaded_by == user.username):
+    if job is None:
+        raise HTTPException(404, "Job not found")
+    if job.owner_id is not None:
+        allowed = job.owner_id == user.id  # a private upload: its owner only
+    else:
+        allowed = user.is_document_admin() or job.uploaded_by == user.username
+    if not allowed:
         raise HTTPException(404, "Job not found")
     out = job_out(job)
     doc = await session.get(Document, job.document_id)

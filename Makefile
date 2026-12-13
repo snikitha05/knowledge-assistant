@@ -5,7 +5,7 @@ UV := uv
 LLM_MODEL ?= qwen3:8b
 
 .DEFAULT_GOAL := help
-.PHONY: help setup up up-all langfuse-off down run worker ui test test-all test-worker lint format eval eval-full eval-accept eval-focus eval-points sweep dspy promptfoo redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users create-user demo-retrieval ask demo-answers dashboards demo-monitoring logins metrics
+.PHONY: help setup up up-all langfuse-off down run worker ui test test-all test-worker lint format eval eval-full eval-accept eval-focus eval-points sweep dspy promptfoo redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users create-user demo-retrieval ask demo-answers dashboards demo-monitoring logins metrics demo-cleanup
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -73,6 +73,9 @@ seed-users: migrate ## Create the demo users (hr_manager, staff_member) with dem
 # would override the `departments` setting. The password is asked for (hidden).
 create-user: migrate ## Create/update a user: make create-user NAME=alex ROLES=hr DEPTS=HR,General
 	@$(UV) run python scripts/create_user.py "$(NAME)" --roles "$(ROLES)" --departments "$(DEPTS)"
+
+demo-cleanup: migrate ## Delete expired demo accounts (from Sign up) and their files (the API also does it hourly)
+	$(UV) run python scripts/demo_cleanup.py
 
 demo-retrieval: ## Same 5 questions as hr_manager and staff_member, plus a follow-up and a cache hit
 	$(UV) run python scripts/demo_retrieval.py

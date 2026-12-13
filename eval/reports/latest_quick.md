@@ -1,21 +1,21 @@
 # Evaluation scorecard: **PASS**
 
-Run `20261212_230022_answer-v4_quick` · subset `quick` (50 questions) · 2026-12-12T23:00:21
+Run `20261213_100618_quick` · subset `quick` (50 questions) · 2026-12-13T10:06:18
 
 Model `qwen3:8b`, prompt `answer@4`, judge `qwen3:8b`, k = 5
-Compared with baseline `20261212_174947_baseline-rejudged_quick`.
+Compared with baseline `20261212_230022_answer-v4_quick`.
 
 ## Scores (0–100, higher is better)
 
 | Metric | Score | Baseline | Change | What it means |
 |---|---:|---:|---:|---|
-| Search finds the right document | 100 | 95.9 | +4.1 | recall@5: share of expected documents among the first 5 passages found |
-| Right document near the top | 98.6 | 95.9 | +2.7 | MRR: 100 = always the first passage, 50 = usually the second |
-| Answers stick to the passages | 95.7 | 90.5 | +5.2 | Ragas faithfulness: share of claims backed by the passages given |
-| Answers are correct | 88.7 | 80.6 | +8.1 | Ragas answer correctness against the expected answer (a wrong refusal counts as 0) |
-| Citations point to the right document | 97.6 | 97.4 | +0.2 | share of [S#] citations from an expected source document |
+| Search finds the right document | 100 | 100 | ±0 | recall@5: share of expected documents among the first 5 passages found |
+| Right document near the top | 98.6 | 98.6 | ±0 | MRR: 100 = always the first passage, 50 = usually the second |
+| Answers stick to the passages | 95.7 | 95.7 | ±0 | Ragas faithfulness: share of claims backed by the passages given |
+| Answers are correct | 88.7 | 88.7 | ±0 | Ragas answer correctness against the expected answer (a wrong refusal counts as 0) |
+| Citations point to the right document | 97.6 | 97.6 | ±0 | share of [S#] citations from an expected source document |
 | Answers carry citations | 100 |  |  | share of given answers with at least one [S#] |
-| Refuses exactly when it should | 100 | 92 | +8 | share of all questions where answer/refuse was the right call |
+| Refuses exactly when it should | 100 | 100 | ±0 | share of all questions where answer/refuse was the right call |
 | Says 'not found' when it should | 100 |  |  | of the unanswerable and permission questions: share refused |
 | Answers what it can | 100 |  |  | of the answerable questions: share answered (not refused) |
 
@@ -23,7 +23,7 @@ Compared with baseline `20261212_174947_baseline-rejudged_quick`.
 
 ## Speed and cost
 
-- Time per answer: median 7.92 s, slowest 5% over 21.49 s; first word after 3.97 s (median); whole run 8.74 min
+- Time per answer: median 10.27 s, slowest 5% over 20.56 s; first word after 5.06 s (median); whole run 8.83 min
 - Tokens: 73,658 in + 1,513 out (about 1,503 per question)
 - Cost: £0: the model runs locally (set a price per million tokens in the settings to compare with a paid service)
 

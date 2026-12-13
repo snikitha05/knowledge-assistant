@@ -50,6 +50,7 @@ class Source:
     url: str  # link to the original file (the API turns it into a signed, absolute link)
     score: float  # re-ranker score
     text: str = ""  # the whole passage, shown when the citation is clicked
+    mine: bool = False  # from the user's own private files ("My documents"), not the company's
 
 
 @dataclass
@@ -78,11 +79,18 @@ class AnswerResult:
         return asdict(self)
 
 
-def passage_label(p: Passage) -> str:
+def is_private(payload: dict) -> bool:
+    return bool(payload.get("owner_id"))
+
+
+def passage_label(p: Passage, settings: Settings | None = None) -> str:
     pl = p.payload
     where = pl.get("heading_text") or pl.get("title") or pl.get("source") or ""
     page = f" (page {pl['page']})" if pl.get("page") else ""
-    return f"{pl.get('source', '')} — {where}{page}"
+    mine = ""
+    if is_private(pl):  # the model is told it is the user's own file, not company policy
+        mine = " " + (settings or get_settings()).my_documents_source_label
+    return f"{pl.get('source', '')}{mine} — {where}{page}"
 
 
 def passage_text(p: Passage) -> str:
@@ -111,6 +119,7 @@ def make_source(n: int, p: Passage, settings: Settings) -> Source:
         page=pl.get("page"), snippet=snippet,
         url=settings.source_file_url.format(doc_id=doc_id) if doc_id else "",
         score=round(p.rerank_score, 4), text=p.text[: settings.source_text_max_chars],
+        mine=is_private(pl),
     )  # fmt: skip
 
 

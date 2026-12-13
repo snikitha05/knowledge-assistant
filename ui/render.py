@@ -5,6 +5,8 @@ import mimetypes
 from app.core.config import Settings
 
 FINISHED = {"done", "failed", "duplicate", "skipped_unchanged"}
+MINE = "🔒 your document"
+MB = 1024 * 1024
 
 
 def where(source: dict) -> str:
@@ -17,13 +19,16 @@ def source_line(source: dict) -> str:
     page = f", page {source['page']}" if source.get("page") else ""
     section = where(source)
     section = f" — {section}" if section else ""
-    return f"{source['id']}: {source.get('source', '')}{section}{page}"
+    mine = f" ({MINE})" if source.get("mine") else ""
+    return f"{source['id']}: {source.get('source', '')}{mine}{section}{page}"
 
 
 def source_panel(source: dict) -> str:
     """What the side panel shows when a citation is clicked: file, section, page, the exact
     passage, and a link to open the original file."""
     lines = [f"### {source['id']} · {source.get('source', '')}", ""]
+    if source.get("mine"):
+        lines.append("**🔒 From your own documents** (only you can see this file)  ")
     if source.get("title") and source.get("title") != source.get("source"):
         lines.append(f"**Document:** {source['title']}  ")
     section = where(source)
@@ -51,10 +56,10 @@ def sources_footer(sources: list[dict]) -> str:
     return f"\n\n**Sources** ({hint}):\n{items}"
 
 
-def accept_types(settings: Settings) -> dict[str, list[str]]:
-    """{mime type: [extensions]} for the file picker, from `supported_extensions`."""
+def accept_types(settings: Settings, extensions: list[str] | None = None) -> dict[str, list[str]]:
+    """{mime type: [extensions]} for the file picker (default: `supported_extensions`)."""
     out: dict[str, list[str]] = {}
-    for ext in settings.supported_extensions:
+    for ext in extensions or settings.supported_extensions:
         mime = mimetypes.guess_type(f"file{ext}")[0] or "application/octet-stream"
         out.setdefault(mime, []).append(ext)
     return out
@@ -103,7 +108,7 @@ def documents_table(docs: list[dict]) -> str:
     rows = ["| Document | Department | Who may read | Ready to ask |", "|---|---|---|---|"]
     for d in docs:
         ready = "yes" if d.get("searchable") else (d.get("status") or "")
-        roles = ", ".join(d.get("allowed_roles") or [])
+        roles = "only you 🔒" if d.get("private") else ", ".join(d.get("allowed_roles") or [])
         rows.append(f"| {d.get('filename', '')} | {d.get('department', '')} | {roles} | {ready} |")
     return f"**{len(docs)} documents you can ask about:**\n\n" + "\n".join(rows)
 
@@ -119,6 +124,47 @@ def greeting(user: dict) -> str:
         "Every fact in my answers is followed by a citation like **S1**: click it to see the "
         "exact passage and open the file. Use 👍 / 👎 under an answer to tell us if it helped.",
     ]
+    if user.get("my_documents"):
+        lines.append("You can also add **your own files** (📁 Add my document): only you can see "
+                     "them, and answers mark them as 🔒 your document.")  # fmt: skip
     if user.get("can_manage_documents"):
-        lines.append("As an admin you can also **upload a document** with the button below.")
+        lines.append("As an admin you can also **upload a company document** (button below).")
+    if user.get("is_demo") and user.get("expires_at"):
+        lines += ["", f"ℹ️ This is a **demo account**. It and your files are deleted on "
+                      f"**{user['expires_at'][:10]}**."]  # fmt: skip
     return "\n".join(lines)
+
+
+def size_text(n: int | float | None) -> str:
+    n = float(n or 0)
+    if n < 1024:
+        return f"{n:.0f} bytes"
+    if n < MB:
+        return f"{n / 1024:.0f} KB"
+    return f"{n / MB:.1f} MB"
+
+
+def usage_text(usage: dict) -> str:
+    return (f"{usage.get('files', 0)} of {usage.get('max_files', 0)} files, "
+            f"{size_text(usage.get('bytes'))} of {size_text(usage.get('max_total_bytes'))} used, "
+            f"up to {size_text(usage.get('max_file_bytes'))} per file")  # fmt: skip
+
+
+def my_documents_table(data: dict) -> str:
+    """The user's own files with their status, and how much of their space is used."""
+    docs, usage = data.get("documents") or [], data.get("usage") or {}
+    head = f"**🗂️ My documents** (only you can see these): {usage_text(usage)}."
+    if not docs:
+        return head + "\n\nYou have not added any files yet. Use **📁 Add my document**."
+    rows = ["| File | Size | Ready to ask |", "|---|---|---|"]
+    for d in docs:
+        if d.get("searchable"):
+            ready = "yes"
+        elif d.get("status") == "failed":
+            ready = "could not be read"
+        elif d.get("status") == "duplicate":
+            ready = "duplicate of another of your files"
+        else:
+            ready = d.get("status") or ""
+        rows.append(f"| {d.get('filename', '')} | {size_text(d.get('size_bytes'))} | {ready} |")
+    return head + "\n\n" + "\n".join(rows) + "\n\nTo delete a file, click its 🗑️ button."

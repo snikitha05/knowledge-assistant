@@ -17,6 +17,7 @@ from app.core.config import Settings, get_settings
 from app.core.logging import get_logger
 from app.core.models import DocStatus, Document, IngestionJob, JobStatus
 from app.ingestion.dedup import hamming, sha256_bytes
+from app.ingestion.filetype import FileTypeError, check_content
 from app.ingestion.parsers import file_type_for
 from app.ingestion.pipeline import ProcessedFile, process_file
 from app.ingestion.url_fetcher import fetch_url, filename_for_url
@@ -82,6 +83,22 @@ def store_bytes(data: bytes, ext: str, settings: Settings) -> tuple[str, str]:
 # ---------- API side ----------
 
 
+def same_owner(owner_id: uuid.UUID | None):
+    """SQL condition: documents with this owner (None = company documents)."""
+    return Document.owner_id.is_(None) if owner_id is None else Document.owner_id == owner_id
+
+
+async def find_document(
+    session: AsyncSession, filename: str, owner_id: uuid.UUID | None = None
+) -> Document | None:
+    """The company document with this name, or (owner_id given) that user's private one."""
+    return (
+        await session.execute(
+            select(Document).where(Document.filename == filename, same_owner(owner_id))
+        )
+    ).scalar_one_or_none()
+
+
 async def _get_or_create_document(
     session: AsyncSession,
     filename: str,
@@ -90,13 +107,13 @@ async def _get_or_create_document(
     roles: list[str],
     uploaded_by: str,
     source_url: str | None = None,
+    owner_id: uuid.UUID | None = None,
 ) -> Document:
-    doc = (
-        await session.execute(select(Document).where(Document.filename == filename))
-    ).scalar_one_or_none()
+    doc = await find_document(session, filename, owner_id)
     if doc is None:
         doc = Document(
             id=uuid.uuid4(),
+            owner_id=owner_id,
             filename=filename,
             file_type=file_type,
             source_url=source_url,
@@ -130,7 +147,10 @@ async def submit_file(
     allowed_roles: list[str] | str | None,
     uploaded_by: str | None = None,
     settings: Settings | None = None,
+    owner_id: uuid.UUID | None = None,
 ) -> IngestionJob:
+    """Store and queue a file. `owner_id` makes it that user's private file (department and
+    roles are then ignored: private files get `my_documents_department` and no roles)."""
     s = settings or get_settings()
     filename = safe_filename(filename)
     try:
@@ -141,17 +161,25 @@ async def submit_file(
         raise UploadError("The file is empty.")
     if len(data) > s.max_upload_mb * 1024 * 1024:
         raise UploadError(f"The file is larger than {s.max_upload_mb} MB.")
-    department = normalise_department(department, s)
-    roles = normalise_roles(allowed_roles, s)
+    try:
+        check_content(filename, data, s)
+    except FileTypeError as exc:
+        raise UploadError(str(exc)) from exc
+    if owner_id is None:
+        department = normalise_department(department, s)
+        roles = normalise_roles(allowed_roles, s)
+    else:
+        department, roles = s.my_documents_department, []
     uploaded_by = uploaded_by or s.default_uploaded_by
 
     sha, rel = store_bytes(data, Path(filename).suffix, s)
     doc = await _get_or_create_document(
-        session, filename, file_type, department, roles, uploaded_by
+        session, filename, file_type, department, roles, uploaded_by, owner_id=owner_id
     )
     job = IngestionJob(
         id=uuid.uuid4(),
         document_id=doc.id,
+        owner_id=owner_id,
         filename=filename,
         sha256=sha,
         storage_path=rel,
@@ -228,9 +256,13 @@ def _apply_metadata(doc: Document, job: IngestionJob) -> bool:
 async def _find_duplicate(
     session: AsyncSession, doc: Document, result: ProcessedFile, settings: Settings
 ) -> Document | None:
+    # Only documents with the same owner: a user's private copy of a company file (or of another
+    # user's file) must still be searchable for them, and must not reveal that the other exists.
     others = (
         await session.execute(
-            select(Document).where(Document.id != doc.id, Document.status == DocStatus.DONE)
+            select(Document).where(
+                Document.id != doc.id, Document.status == DocStatus.DONE, same_owner(doc.owner_id)
+            )  # fmt: skip
         )
     ).scalars()
     for other in others:
@@ -295,6 +327,7 @@ async def process_job(
                             Document.sha256 == job.sha256,
                             Document.id != doc.id,
                             Document.status == DocStatus.DONE,
+                            same_owner(doc.owner_id),
                         )
                     )
                 )

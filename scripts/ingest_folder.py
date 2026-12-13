@@ -81,7 +81,7 @@ async def list_all() -> int:
             d.filename,
             d.file_type,
             d.department,
-            ", ".join(d.allowed_roles),
+            "owner only (private)" if d.owner_id else ", ".join(d.allowed_roles),
             d.status,
             LABELS.get(jobs[d.id].status, "") if d.id in jobs else "",
             d.version,

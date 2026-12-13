@@ -18,7 +18,8 @@ from app.core.queue import get_queue
 from app.core.security import create_access_token, create_file_token
 from app.main import create_app
 
-PUBLIC = {("post", "/api/v1/auth/login"), ("get", "/health"), ("get", "/ready")}
+PUBLIC = {("post", "/api/v1/auth/login"), ("get", "/health"), ("get", "/ready"),
+          ("post", "/api/v1/auth/signup"), ("get", "/api/v1/auth/signup")}  # fmt: skip
 
 
 def make_user(username, roles, departments) -> CurrentUser:

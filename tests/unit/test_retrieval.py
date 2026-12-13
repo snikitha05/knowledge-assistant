@@ -283,8 +283,8 @@ def test_scope_is_normalised():
 
 
 def test_all_departments_scope_has_no_department_condition(s):
-    keys = [c.key for c in HR.qdrant_filter(s).must]
-    assert keys == ["allowed_roles"]
+    keys = [getattr(c, "key", None) for c in HR.qdrant_filter(s).must]
+    assert keys == [None, "allowed_roles"]  # None: the "company document" (no owner) condition
 
 
 def test_can_read_rule(s):

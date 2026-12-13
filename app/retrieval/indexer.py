@@ -54,6 +54,8 @@ def chunk_payload(doc: Document, chunk: Chunk) -> dict:
         "file_type": doc.file_type,
         "department": doc.department,
         "allowed_roles": sorted(doc.allowed_roles),
+        # Set only for a user's private file (Step 9b): then only that user can find it.
+        "owner_id": str(doc.owner_id) if doc.owner_id else None,
         "section": chunk.section,
         "heading_path": chunk.heading_path,
         "heading_text": chunk.heading_text,

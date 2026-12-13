@@ -165,7 +165,9 @@ def test_filter_is_inside_both_dense_and_sparse_search(setup):
     assert len(prefetch) == 2
     for pf in prefetch:
         assert pf.filter == STAFF.qdrant_filter(s)
-    conds = {c.key: c.match for c in STAFF.qdrant_filter(s).must}
+    must = STAFF.qdrant_filter(s).must  # no user id: company documents only
+    assert isinstance(must[0], models.IsEmptyCondition) and must[0].is_empty.key == "owner_id"
+    conds = {c.key: c.match for c in must[1:]}
     assert isinstance(conds["department"], models.MatchAny)
     assert "HR" not in conds["department"].any and "Finance" not in conds["department"].any
     assert set(conds["allowed_roles"].any) == {"all", "staff"}

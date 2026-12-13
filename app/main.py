@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, Response
 from slowapi.errors import RateLimitExceeded
 
+from app.api import demo_cleanup
 from app.api.auto_index import cancel_pending
 from app.api.health import router as health_router
 from app.api.v1 import router as v1_router
@@ -21,7 +22,11 @@ DESCRIPTION = """
 Answers questions **only** from the company's documents, citing every fact as `[S1]`, `[S2]`…
 
 **How to try it here:** click **Authorize** (top right), enter a username and password, then
-use any endpoint. Every `/api/v1` endpoint needs a login, except `POST /api/v1/auth/login`.
+use any endpoint. Every `/api/v1` endpoint needs a login, except `POST /api/v1/auth/login` and
+sign-up (`/api/v1/auth/signup`, needs the invite code).
+
+**My documents:** `POST /api/v1/my/documents` adds one of your own files. Only you can see or
+search it; answers mark it as your own document.
 """
 
 
@@ -56,7 +61,9 @@ async def lifespan(_app: FastAPI):
 
         task = asyncio.create_task(warm())
     poller = ingestion_poller.start()  # queue length + document/job counts for /metrics
+    cleanup = demo_cleanup.start()  # expired demo accounts and their files (Step 9b)
     yield
+    await demo_cleanup.stop(cleanup)
     await ingestion_poller.stop(poller)
     flush_traces()
     if task is not None and not task.done():

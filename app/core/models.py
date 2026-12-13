@@ -8,11 +8,13 @@ from sqlalchemy import (
     Boolean,
     DateTime,
     ForeignKey,
+    Index,
     Integer,
     String,
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -38,12 +40,26 @@ class JobStatus:
 
 
 class Document(Base):
-    """One row per document (identified by its file name). Re-uploads create new versions."""
+    """One row per document (identified by its file name). Re-uploads create new versions.
+
+    `owner_id` NULL = a company document (role + department rule). Set = one user's private
+    file ("My documents", Step 9b): only that user may see or search it. A file name is unique
+    among the company documents, and per owner among private ones.
+    """
 
     __tablename__ = "documents"
+    __table_args__ = (
+        Index("uq_documents_company_filename", "filename", unique=True,
+              postgresql_where=text("owner_id IS NULL")),
+        Index("uq_documents_owner_filename", "owner_id", "filename", unique=True,
+              postgresql_where=text("owner_id IS NOT NULL")),
+    )  # fmt: skip
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    filename: Mapped[str] = mapped_column(String(512), unique=True, index=True)
+    filename: Mapped[str] = mapped_column(String(512), index=True)
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
     title: Mapped[str | None] = mapped_column(Text)
     file_type: Mapped[str] = mapped_column(String(16))
     source_url: Mapped[str | None] = mapped_column(Text)
@@ -88,6 +104,9 @@ class IngestionJob(Base):
     document_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("documents.id", ondelete="CASCADE"), index=True
     )
+    owner_id: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="CASCADE"), index=True
+    )
     filename: Mapped[str] = mapped_column(String(512))
     source_url: Mapped[str | None] = mapped_column(Text)
     sha256: Mapped[str | None] = mapped_column(String(64))  # None for a URL until fetched
@@ -119,6 +138,9 @@ class User(Base):
     departments: Mapped[list[str]] = mapped_column(ARRAY(String(64)))
     password_hash: Mapped[str | None] = mapped_column(Text)
     is_active: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    # Demo accounts come from Sign up (Step 9b); they stop working at `expires_at`.
+    is_demo: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()

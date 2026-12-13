@@ -229,6 +229,34 @@ Containers reach it at `http://host.docker.internal:11434`. Development compose 
 - [x] `docs/experiments.md` shows a table of tried variants with scores, and the chosen version is marked.
 - [x] The scorecard for the chosen version is at least as good as before on every metric.
 
+## Step 9b: My documents and Sign up (added 2026-12-13 at the user's request)
+**Goal:** every user can add their own private files; people the link is shared with can make a demo account.
+
+**What gets built**
+- **My documents:** any logged-in user uploads files in the chat screen (📁 Add my document) or with
+  `POST /api/v1/my/documents`. A private file has `owner_id` set (database and search index), the
+  department `my_documents_department` and no allowed roles. The access filter is
+  `(company passage AND role AND department) OR (owner_id = me)`, inside the Qdrant query; nobody else,
+  admins included, can list, preview, download, search, delete it or follow its upload job.
+- Searched together with the company documents the user may read; citations say **🔒 your document**
+  and the model is told the passage is the user's own file. The retrieval cache key includes the user.
+- Duplicate detection only compares files with the same owner (no cross-user "duplicate", no leak).
+- **Limits** per user: file size, number of files, total storage (smaller for demo accounts), checked under a
+  per-user database lock; replacing a same-named file is not counted twice; rate limit per user.
+- **File-type check** (`app/ingestion/filetype.py`): the bytes must match the extension (all uploads).
+- 🗂️ My documents list with usage and 🗑️ delete (with a confirm step).
+- **Sign up** page on the chat address (`/signup`, link on the login page): needs the invite code
+  (`SIGNUP_INVITE_CODE`, made by `make setup`, shown by `make logins`). Creates a **demo account** with
+  staff_member's access (`demo_roles`, `demo_departments`), expiring after `demo_account_days`; capped,
+  rate-limited. Expired accounts can't log in and are deleted with their files hourly (`make demo-cleanup`).
+
+**Done when**
+- [x] A user adds a file in the chat screen, asks about it, and the citation is marked as their own document.
+- [x] Another user (and an admin) asking the same question never gets it, in answer, sources or raw search.
+- [x] Over-limit and wrong-type uploads are refused with a plain message; a user can delete their file.
+- [x] Someone with the invite code can sign up from the login page; a wrong code is refused.
+- [x] Claude reports "all tests passed", red team 100%, evaluation gate PASS.
+
 ## Step 10: Deployment
 **Goal:** run securely on a cloud server with HTTPS.
 

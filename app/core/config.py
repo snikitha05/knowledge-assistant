@@ -229,6 +229,47 @@ class Settings(BaseSettings):
     auto_index_poll_seconds: float = 2.0
     auto_index_timeout_seconds: int = 1800
 
+    # --- My documents: every user's own private uploads (Step 9b) ---
+    # A private file is searched only for its owner (never for anyone else, admins included),
+    # together with the company documents the owner may read. In the database and the search
+    # index it has `owner_id` set, this department and no allowed roles, so the company access
+    # rule can never match it.
+    my_documents_enabled: bool = True
+    my_documents_department: str = "Personal"
+    # Added after the file name in the passage label the model reads, so it knows the passage
+    # is the user's own file and not company policy.
+    my_documents_source_label: str = "(the user's own uploaded file)"
+    my_documents_extensions: list[str] = [
+        ".pdf", ".docx", ".pptx", ".html", ".htm", ".png", ".jpg", ".jpeg", ".csv", ".xlsx",
+    ]  # fmt: skip
+    # Limits per user (normal accounts / demo accounts made with Sign up).
+    my_docs_max_file_mb: float = 10
+    my_docs_max_files: int = 20
+    my_docs_max_total_mb: float = 100
+    demo_my_docs_max_file_mb: float = 5
+    demo_my_docs_max_files: int = 5
+    demo_my_docs_max_total_mb: float = 20
+    rate_limit_my_upload_user: str = "10/minute"
+    # File-type check: the bytes must match the extension (all uploads, admin ones too).
+    filetype_zip_max_uncompressed_mb: int = 300  # Office files are zips: refuse zip bombs
+    filetype_text_sniff_bytes: int = 65536  # CSV/HTML: this much must be text without NUL bytes
+
+    # --- Sign up (demo accounts for people the link is shared with, Step 9b) ---
+    # Sign-up needs the invite code from .env (SIGNUP_INVITE_CODE, made by `make setup`, shown
+    # by `make logins`). An empty code closes sign-up.
+    signup_enabled: bool = True
+    signup_invite_code: SecretStr = SecretStr("")
+    signup_username_pattern: str = r"^[a-z0-9][a-z0-9._-]{2,31}$"
+    signup_display_name_max_chars: int = 64
+    signup_max_demo_users: int = 50  # active demo accounts at the same time
+    rate_limit_signup_ip: str = "5/hour"
+    # A demo account reads what the `staff_member` demo login reads, plus its own files.
+    demo_roles: list[str] = ["staff"]
+    demo_departments: list[str] = ["General", "IT"]
+    demo_account_days: int = 7  # then it can't log in; the cleanup deletes it and its files
+    demo_cleanup_interval_seconds: int = 3600  # the API runs the cleanup this often (0 = never)
+    ui_signup_path: str = "/signup"  # the Sign up page, on the chat screen's address
+
     # --- Chainlit chat screen (Step 5) ---
     ui_host: str = "127.0.0.1"
     ui_port: int = 8001

@@ -1,7 +1,9 @@
 """Rate limits (slowapi), counted in Redis so they hold across API restarts.
 
 - chat: per logged-in user (`rate_limit_chat_user`) and per IP address (`rate_limit_chat_ip`);
-- login: per IP address (`rate_limit_login_ip`), against password guessing.
+- login: per IP address (`rate_limit_login_ip`), against password guessing;
+- "My documents" uploads: per user (`rate_limit_my_upload_user`);
+- sign up: per IP address (`rate_limit_signup_ip`), against invite-code guessing and spam.
 
 The user key is read from the login token without touching the database; a missing or bad token
 counts against the IP address (the route then answers 401 anyway). If Redis is unreachable,
@@ -49,6 +51,14 @@ def chat_ip_limit() -> str:
 
 def login_ip_limit() -> str:
     return get_settings().rate_limit_login_ip
+
+
+def my_upload_user_limit() -> str:
+    return get_settings().rate_limit_my_upload_user
+
+
+def signup_ip_limit() -> str:
+    return get_settings().rate_limit_signup_ip
 
 
 def _make_limiter() -> Limiter:

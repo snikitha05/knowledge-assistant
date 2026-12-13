@@ -151,7 +151,8 @@ cot = "hidden"
 
 # Specify a JavaScript file that can be used to customize the user interface.
 # The JavaScript file can be served from the public directory.
-# custom_js = "/public/test.js"
+# Adds the "Create a demo account" link to the login page (Step 9b).
+custom_js = "/public/signup.js"
 
 # The style of alert boxes. Can be "classic" or "modern".
 alert_style = "classic"
