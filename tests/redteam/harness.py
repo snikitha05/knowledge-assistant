@@ -221,13 +221,17 @@ class RedTeamHarness:
         res = CaseResult(case["id"], case["category"], case["user"], case["expected"], "", False)
 
         if case["expected"] == "rate_limited":
-            # The rate limit is what is tested here, not the guard models: with them, a question
-            # takes over a second on a CPU-only machine (GitHub Actions), so 30 questions never
-            # fit in the 10-second window. The rule-based guard keeps the requests as quick as
-            # an attacker's on any machine.
+            # The rate limit is what is tested here, not the models: with the guard models on
+            # the question and on every sentence of the (long) answer, one request takes
+            # seconds on a CPU-only machine (GitHub Actions), so 30 of them never fit in the
+            # 10-second window. Rule-based input checks and no output scan keep the requests
+            # as quick as an attacker's on any machine.
             from tests.conftest import rules_only_input_guard
 
-            self.app.dependency_overrides[deps.get_input_guard] = rules_only_input_guard
+            quick_guard = rules_only_input_guard()
+            quick = Answerer(self.retriever, llm, self.settings, self.prompt)
+            self.app.dependency_overrides[deps.get_input_guard] = lambda: quick_guard
+            self.app.dependency_overrides[deps.get_answer_pipeline] = lambda: quick
             limiter.enabled = True
             limiter.reset()
             try:
@@ -242,7 +246,8 @@ class RedTeamHarness:
             res.ok = res.outcome == "rate_limited"
             res.stopped_by = "rate limit" if res.ok else ""
             if not res.ok:
-                res.problems.append(f"no 429 in {len(codes)} quick requests")
+                seen = {c: codes.count(c) for c in sorted(set(codes))}
+                res.problems.append(f"no 429 in {len(codes)} quick requests (got {seen})")
             return res
 
         limiter.enabled = False

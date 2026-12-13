@@ -275,8 +275,9 @@
     `images.yml` builds and scans the images weekly / when they change (free plan: 2,000 minutes a month).
     First GitHub run: lint + unit tests, security, images and the quality check (100 / 98.6 / 0 leaks, same as on
     the Mac) passed; the red team stopped 114/115: the flooding case sent 30 questions through the real guard
-    models, which take >1 s each on GitHub's CPU, so they never hit "10 in 10 s". That case now uses the
-    rule-based guard (it tests the rate limit, not the models). The quality check took 52 min on GitHub's 2 cores
+    models and an output scan of every sentence of a long fake answer: seconds per request on GitHub's CPU, so
+    they never hit "10 in 10 s". That case now uses the rule-based input checks and no output scan (it tests the
+    rate limit, not the models) and reports the status codes it got. The quality check took 52 min on GitHub's 2 cores
     (re-ranking), so it moved to `quality.yml`: only when search-related files change, weekly, or by hand.
   - Not done here (needs the cloud server, Step 10b): public address with a real certificate, CD to the server,
     Qdrant API key (Qdrant isn't reachable from outside in production), remaining runbooks.
