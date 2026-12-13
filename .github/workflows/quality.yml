@@ -1,0 +1,86 @@
+# Quick quality check (Step 10): search quality of the 50 quick golden questions with the real
+# bge-m3 + re-ranker on the CPU, over the 72 real passages (no language model: GitHub's free
+# machines can't run qwen3:8b; the full answer evaluation is `make eval` on the Mac).
+# Gate: recall@5 and MRR vs eval/reports/baseline_ci.json, 0 permission leaks.
+#
+# Re-ranking on GitHub's 2-core machine takes ~50 min, so this runs only when something that
+# changes search results changes, every Monday, or by hand (Actions → Quality → Run workflow).
+# (Private repositories have 2,000 free minutes a month.)
+name: Quality
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 1"
+  push:
+    paths:
+      - app/retrieval/**
+      - app/core/access.py
+      - app/core/config.py
+      - eval/ci_check.py
+      - eval/golden.jsonl
+      - eval/metrics.py
+      - eval/reports/baseline_ci.json
+      - tests/redteam/corpus.json
+      - pyproject.toml
+      - uv.lock
+      - .github/workflows/quality.yml
+  pull_request:
+    paths:
+      - app/retrieval/**
+      - app/core/access.py
+      - app/core/config.py
+      - eval/ci_check.py
+      - eval/golden.jsonl
+      - eval/metrics.py
+      - eval/reports/baseline_ci.json
+      - tests/redteam/corpus.json
+      - pyproject.toml
+      - uv.lock
+      - .github/workflows/quality.yml
+
+concurrency:
+  group: quality-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  UV_FROZEN: "1"
+  PYTHONUNBUFFERED: "1"
+  HF_HOME: ${{ github.workspace }}/.hf
+  HF_HUB_DISABLE_TELEMETRY: "1"
+  APP_ENV: ci
+
+jobs:
+  quality:
+    name: Quick quality check (search)
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      EMBEDDING_DEVICE: cpu
+      RERANKER_DEVICE: cpu
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          python-version: "3.12"
+      - name: Search models (cached)
+        uses: actions/cache@v4
+        with:
+          path: .hf
+          key: hf-search-models-v1
+      - name: Install
+        run: uv sync
+      - name: Search quality vs baseline (recall@5, MRR, permission leaks)
+        run: uv run python -m eval.ci_check
+      - name: Keep the details
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-check
+          path: data/ci_check.json
+          if-no-files-found: ignore
+

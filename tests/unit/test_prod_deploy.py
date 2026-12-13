@@ -261,5 +261,9 @@ def test_ci_workflow_runs_tests_redteam_and_quality_check():
     triggers = wf.get("on") or wf.get(True)  # YAML 1.1 reads `on` as True
     assert "push" in triggers and "pull_request" in triggers
     text = (ROOT / ".github" / "workflows" / "ci.yml").read_text()
-    for needle in ("ruff check", "pytest", "tests/redteam", "eval.ci_check", "security_check"):
+    for needle in ("ruff check", "pytest", "tests/redteam", "security_check"):
         assert needle in text, needle
+    quality = (ROOT / ".github" / "workflows" / "quality.yml").read_text()
+    assert "eval.ci_check" in quality and "app/retrieval/**" in quality
+    images = (ROOT / ".github" / "workflows" / "images.yml").read_text()
+    assert "--skip-packages --skip-repo" in images

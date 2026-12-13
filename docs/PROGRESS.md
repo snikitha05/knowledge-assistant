@@ -273,6 +273,11 @@
     lint + unit tests, red team, quick quality check (search quality on CPU vs `eval/reports/baseline_ci.json`:
     recall@5 100, MRR 98.6, 0 leaks — same as the full eval baseline) and security on every push;
     `images.yml` builds and scans the images weekly / when they change (free plan: 2,000 minutes a month).
+    First GitHub run: lint + unit tests, security, images and the quality check (100 / 98.6 / 0 leaks, same as on
+    the Mac) passed; the red team stopped 114/115: the flooding case sent 30 questions through the real guard
+    models, which take >1 s each on GitHub's CPU, so they never hit "10 in 10 s". That case now uses the
+    rule-based guard (it tests the rate limit, not the models). The quality check took 52 min on GitHub's 2 cores
+    (re-ranking), so it moved to `quality.yml`: only when search-related files change, weekly, or by hand.
   - Not done here (needs the cloud server, Step 10b): public address with a real certificate, CD to the server,
     Qdrant API key (Qdrant isn't reachable from outside in production), remaining runbooks.
   - Tests: 882 unit (new: production files, Caddy, start-up helpers, versions, runbook commands, backups, CI check,

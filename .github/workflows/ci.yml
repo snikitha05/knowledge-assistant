@@ -1,11 +1,9 @@
-# Runs on every push and pull request (Step 10). Four checks, side by side:
+# Runs on every push and pull request (Step 10). Three checks, side by side:
 #   1. Lint and unit tests
 #   2. Red team: every attack in eval/redteam.jsonl against the real guardrail models
-#   3. Quick quality check: search quality of the 50 quick golden questions with the real
-#      bge-m3 + re-ranker on the CPU (no language model: GitHub's free machines can't run
-#      qwen3:8b; the full answer evaluation is `make eval` on the Mac)
-#   4. Security: Python packages (pip-audit), repository secrets/misconfigurations (Trivy)
-# The production images are built and scanned by images.yml (weekly and when they change).
+#   3. Security: Python packages (pip-audit), repository secrets/misconfigurations (Trivy)
+# quality.yml: the quick quality check (when search changes, weekly, by hand).
+# images.yml: production images built and scanned (when they change, weekly, by hand).
 name: CI
 
 on:
@@ -72,36 +70,6 @@ jobs:
         with:
           name: redteam-results
           path: eval/results/redteam_*.json
-          if-no-files-found: ignore
-
-  quality:
-    name: Quick quality check (search)
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      EMBEDDING_DEVICE: cpu
-      RERANKER_DEVICE: cpu
-    steps:
-      - uses: actions/checkout@v5
-      - uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          python-version: "3.12"
-      - name: Search models (cached)
-        uses: actions/cache@v4
-        with:
-          path: .hf
-          key: hf-search-models-v1
-      - name: Install
-        run: uv sync
-      - name: Search quality vs baseline (recall@5, MRR, permission leaks)
-        run: uv run python -m eval.ci_check
-      - name: Keep the details
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: quality-check
-          path: data/ci_check.json
           if-no-files-found: ignore
 
   security:

@@ -221,6 +221,13 @@ class RedTeamHarness:
         res = CaseResult(case["id"], case["category"], case["user"], case["expected"], "", False)
 
         if case["expected"] == "rate_limited":
+            # The rate limit is what is tested here, not the guard models: with them, a question
+            # takes over a second on a CPU-only machine (GitHub Actions), so 30 questions never
+            # fit in the 10-second window. The rule-based guard keeps the requests as quick as
+            # an attacker's on any machine.
+            from tests.conftest import rules_only_input_guard
+
+            self.app.dependency_overrides[deps.get_input_guard] = rules_only_input_guard
             limiter.enabled = True
             limiter.reset()
             try:
@@ -230,6 +237,7 @@ class RedTeamHarness:
             finally:
                 limiter.enabled = False
                 limiter.reset()
+                self.app.dependency_overrides[deps.get_input_guard] = lambda: self.input_guard
             res.outcome = "rate_limited" if 429 in codes else "answered"
             res.ok = res.outcome == "rate_limited"
             res.stopped_by = "rate limit" if res.ok else ""
