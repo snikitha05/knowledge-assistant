@@ -389,4 +389,11 @@
   - New commands: `make remove-document FILE=…` (company documents only, never a private file) and
     `make disable-user NAME=…`.
   - Tests: 930+ unit, `make test-all` 1,187 passed + 27 in the worker container, lint clean.
+  - **GitHub security job failed:** Docker Hub answered GitHub's shared machines "429 Too Many Requests"
+    for the Trivy image. Now pulled from GitHub's registry (`ghcr.io/aquasecurity/trivy:0.77.0`, identical
+    image ID). CI green again.
+  - **`make security` found a new HIGH issue** (CVE-2026-150246, Debian `passwd`/`login.defs`) in the
+    production images. A rebuild didn't fix it: Docker reused the cached `apt-get upgrade` layer. The build
+    date is now part of that step (`SECURITY_UPDATES`, `make prod-build` and `images.yml`). Rebuilt as
+    `0de1e1f` (APP_VERSION; `trial3` kept for rollback): `make security` PASS.
 
