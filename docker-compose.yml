@@ -11,6 +11,7 @@ name: knowledge-assistant
 #                                   redis 256m, grafana 256m)
 #   + observability   ~4.0 GB cap (clickhouse 1.5g, langfuse-web 1.75g, langfuse-worker 512m, minio 256m)
 #   = 8.0 GB, Docker Desktop's whole allotment.
+#   + share profile (`make share`) 0.2 GB cap (share-proxy 64m, tunnel 128m); not used with Langfuse.
 
 services:
   qdrant:
@@ -252,6 +253,29 @@ services:
     environment:
       <<: *langfuse-env
       NODE_OPTIONS: --max-old-space-size=1280  # heap; the container needs ~0.4 GB more
+
+  # --- Public link (`make share`, profile "share"; never started by `make up`) ---
+  # A free Cloudflare quick tunnel (no account, no card) gives a random https://….trycloudflare.com
+  # address that reaches `share-proxy`, a Caddy that sends /api/* to the API and everything else
+  # to the chat screen running on this Mac (like Caddy in production). Nothing opens a port.
+  share-proxy:
+    mem_limit: 64m
+    image: caddy:2.11-alpine
+    profiles: [share]
+    restart: unless-stopped
+    volumes:
+      - ./infra/caddy/Caddyfile.share:/etc/caddy/Caddyfile:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  tunnel:
+    mem_limit: 128m
+    image: cloudflare/cloudflared:2026.12.0
+    profiles: [share]
+    restart: unless-stopped
+    command: ["tunnel", "--no-autoupdate", "--url", "http://share-proxy:8080"]
+    depends_on:
+      - share-proxy
 
 volumes:
   worker_models:

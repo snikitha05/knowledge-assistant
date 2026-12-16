@@ -7,7 +7,8 @@ LLM_MODEL ?= qwen3:8b
 .DEFAULT_GOAL := help
 .PHONY: help setup up up-all langfuse-off down run worker ui test test-all test-worker lint format eval eval-full eval-accept eval-focus eval-points sweep dspy promptfoo redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users create-user demo-retrieval ask demo-answers dashboards demo-monitoring logins metrics demo-cleanup \
 	backup backups restore-check restore loadtest loadtest-api security ci-check ci-accept \
-	prod-build prod-up prod-up-local prod-down prod-ps prod-logs prod-backup prod-restore-check prod-restore prod-rollback prod-versions
+	prod-build prod-up prod-up-local prod-down prod-ps prod-logs prod-backup prod-restore-check prod-restore prod-rollback prod-versions \
+	share share-stop share-status
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -249,3 +250,12 @@ prod-rollback: ## Go back to the previous images (or VERSION=<tag>); data is not
 
 prod-versions: ## List the production image versions on this machine (newest first)
 	@docker images knowledge-assistant-api --format '{{.Tag}}\t{{.CreatedSince}}' | grep -v '<none>'
+
+share: ## Free public link to the app on this Mac (Cloudflare quick tunnel); note + login in data/logins.txt
+	$(UV) run python -u scripts/share.py start
+
+share-stop: ## Turn the public link off (the app keeps running on this Mac)
+	$(UV) run python -u scripts/share.py stop
+
+share-status: ## Is the public link on, and does it answer?
+	$(UV) run python -u scripts/share.py status

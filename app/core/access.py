@@ -122,7 +122,7 @@ async def seed_users(
 ) -> list[tuple[str, str]]:
     """Create or update the demo users from config. Safe to repeat. Returns (username, action).
 
-    Demo passwords are public, so they are only set when app_env is "development"."""
+    Passwords come from .env (`demo_password`) and are only set when app_env is "development"."""
     s = settings or get_settings()
     done: list[tuple[str, str]] = []
     async with sessionmaker() as session:
@@ -137,7 +137,7 @@ async def seed_users(
                 "departments": list(spec["departments"]),
                 "is_active": True,
             }
-            password = spec.get("password") if s.app_env == "development" else None
+            password = s.demo_password(spec["username"]) if s.app_env == "development" else None
             if user is None:
                 user = User(username=spec["username"], **fields)
                 if password:
@@ -150,6 +150,11 @@ async def seed_users(
                 setattr(user, k, v)
             if password and not verify_password(password, user.password_hash):
                 user.password_hash = hash_password(password, s)
+                changed = True
+            elif s.app_env == "development" and not password and user.password_hash:
+                # No password in .env any more: an old one (e.g. once written in the code) must
+                # stop working, so the login is closed until DEMO_PASSWORD_<USERNAME> is set.
+                user.password_hash = None
                 changed = True
             done.append((spec["username"], "updated" if changed else "unchanged"))
         await session.commit()

@@ -1,0 +1,46 @@
+# Caddy for the public link on the Mac (`make share`, docker-compose.yml profile "share").
+# The Cloudflare quick tunnel (HTTPS at Cloudflare) sends every visitor here over plain HTTP
+# inside Docker; this sends /api/* to the API and everything else to the chat screen, both
+# running on the Mac. Same rules as infra/caddy/Caddyfile (production).
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Never public: Prometheus numbers, the interactive API docs and the readiness details.
+	@private path /metrics /metrics/* /docs /docs/* /redoc /openapi.json /ready
+	respond @private "Not found" 404
+
+	# REST API (login, chat, signed source links…) and its liveness check.
+	# Cloudflare puts the visitor's real address in Cf-Connecting-Ip (a visitor can't set it),
+	# so per-IP rate limits count each visitor, not the tunnel.
+	@api path /api/* /health
+	reverse_proxy @api host.docker.internal:8000 {
+		header_up X-Forwarded-For {http.request.header.Cf-Connecting-Ip}
+		header_up X-Forwarded-Proto https
+		flush_interval -1
+	}
+
+	# Everything else is the chat screen (Chainlit, incl. its websocket).
+	reverse_proxy host.docker.internal:8001 {
+		header_up X-Forwarded-For {http.request.header.Cf-Connecting-Ip}
+		header_up X-Forwarded-Proto https
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

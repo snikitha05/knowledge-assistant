@@ -12,7 +12,9 @@ from pathlib import Path
 
 PLACEHOLDER = "CHANGE_ME"
 CODE_PLACEHOLDER = "CHANGE_ME_CODE"
+PASSWORD_PLACEHOLDER = "CHANGE_ME_PASSWORD"
 CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+PASSWORD_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"
 
 
 def short_code() -> str:
@@ -20,9 +22,18 @@ def short_code() -> str:
     return "-".join("".join(secrets.choice(CODE_ALPHABET) for _ in range(4)) for _ in range(3))
 
 
+def typeable_password() -> str:
+    """A login password people can type: 4 groups of 5 (lower case + digits, no 0/o/1/l/i),
+    about 99 bits of randomness, e.g. `k3mxq-7prta-…`."""
+    return "-".join("".join(secrets.choice(PASSWORD_ALPHABET) for _ in range(5)) for _ in range(4))
+
+
 def fill(line: str) -> str:
     """`KEY=CHANGE_ME` → random secret; a prefix is kept (`pk-lf-CHANGE_ME` → `pk-lf-<random>`).
-    `KEY=CHANGE_ME_CODE` → a short code that can be typed (e.g. the sign-up invite code)."""
+    `KEY=CHANGE_ME_CODE` → a short code that can be typed (e.g. the sign-up invite code).
+    `KEY=CHANGE_ME_PASSWORD` → a strong login password that can be typed (demo logins)."""
+    if not line.lstrip().startswith("#") and "=" in line and line.endswith(PASSWORD_PLACEHOLDER):
+        return line[: -len(PASSWORD_PLACEHOLDER)] + typeable_password()
     if not line.lstrip().startswith("#") and "=" in line and line.endswith(CODE_PLACEHOLDER):
         return line[: -len(CODE_PLACEHOLDER)] + short_code()
     if not line.lstrip().startswith("#") and "=" in line and line.endswith(PLACEHOLDER):

@@ -5,10 +5,12 @@ import time
 import uuid
 
 import pytest
-from sqlalchemy import update
+from pydantic import SecretStr
+from sqlalchemy import select, update
 
 from app.core.access import AccessDenied, AccessScope, load_scope, seed_users
 from app.core.models import DocStatus, Document, User
+from app.core.security import verify_password
 from app.generation.llm import get_llm
 from app.ingestion.types import Block, ParsedDocument, Section
 from app.retrieval.cache import RetrievalCache, make_redis
@@ -109,7 +111,7 @@ async def test_users_are_seeded_once_and_loaded(sessionmaker, test_db_settings):
     first = dict(await seed_users(sessionmaker, test_db_settings))
     second = dict(await seed_users(sessionmaker, test_db_settings))
     assert set(second.values()) == {"unchanged"}
-    assert set(first) == {"hr_manager", "staff_member"}
+    assert set(first) == {u["username"] for u in test_db_settings.demo_users}
     staff = await load_scope(sessionmaker, "staff_member")
     assert staff.roles == ("staff",) and staff.departments == ("general", "it")
     assert (await load_scope(sessionmaker, "hr_manager")).all_departments()
@@ -122,6 +124,34 @@ async def test_users_are_seeded_once_and_loaded(sessionmaker, test_db_settings):
     with pytest.raises(AccessDenied):
         await load_scope(sessionmaker, "staff_member")
     await seed_users(sessionmaker, test_db_settings)  # re-activates
+
+
+async def password_hash_of(sessionmaker, username: str) -> str | None:
+    async with sessionmaker() as session:
+        return (
+            await session.execute(select(User.password_hash).where(User.username == username))
+        ).scalar_one()
+
+
+async def test_demo_passwords_come_from_env_and_old_ones_stop_working(
+    sessionmaker, test_db_settings
+):
+    """A demo login uses DEMO_PASSWORD_<USERNAME>; once that is unset, the old password (e.g.
+    one that used to be written in the code) no longer works."""
+    dev = test_db_settings.model_copy(update={
+        "app_env": "development", "demo_password_staff_member": SecretStr("first-pass-123"),
+    })  # fmt: skip
+    await seed_users(sessionmaker, dev)
+    assert verify_password("first-pass-123", await password_hash_of(sessionmaker, "staff_member"))
+    changed = dev.model_copy(update={"demo_password_staff_member": SecretStr("second-pass-456")})
+    assert dict(await seed_users(sessionmaker, changed))["staff_member"] == "updated"
+    new_hash = await password_hash_of(sessionmaker, "staff_member")
+    assert verify_password("second-pass-456", new_hash)
+    assert not verify_password("first-pass-123", new_hash)
+    unset = dev.model_copy(update={"demo_password_staff_member": SecretStr("")})
+    await seed_users(sessionmaker, unset)
+    assert await password_hash_of(sessionmaker, "staff_member") is None
+    await seed_users(sessionmaker, test_db_settings)  # back to the .env password
 
 
 async def test_indexing_a_change_clears_the_cache(sessionmaker, test_db_settings):

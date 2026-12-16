@@ -28,9 +28,21 @@ def test_every_service_has_a_memory_limit():
 
 def test_total_memory_caps_fit_docker_allotment():
     default = sum(_to_mb(s["mem_limit"]) for s in SERVICES.values() if "profiles" not in s)
-    everything = sum(_to_mb(s["mem_limit"]) for s in SERVICES.values())
     assert default <= 5 * 1024  # includes the ingestion worker (2 GB)
-    assert everything <= 8 * 1024  # Docker Desktop has 8 GB; caps are limits, real use is lower
+    profiles = {p for s in SERVICES.values() for p in s.get("profiles", [])}
+    for profile in profiles:  # default services + one optional profile at a time
+        extra = sum(_to_mb(s["mem_limit"]) for s in SERVICES.values()
+                    if profile in s.get("profiles", []))  # fmt: skip
+        # Docker Desktop has 8 GB; caps are limits, real use is lower
+        assert default + extra <= 8 * 1024, profile
+
+
+def test_share_profile_is_small_and_never_publishes_ports():
+    share = {n: s for n, s in SERVICES.items() if "share" in s.get("profiles", [])}
+    assert set(share) == {"share-proxy", "tunnel"}
+    assert sum(_to_mb(s["mem_limit"]) for s in share.values()) <= 256
+    assert not any("ports" in s for s in share.values())  # reached only through the tunnel
+    assert all(":latest" not in s["image"] and ":" in s["image"] for s in share.values())
 
 
 def test_containers_use_host_ollama_url():

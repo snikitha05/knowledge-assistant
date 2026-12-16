@@ -627,6 +627,35 @@ class Settings(BaseSettings):
     ui_allow_origins: list[str] = []  # extra addresses the chat screen is opened from
     healthcheck_timeout_seconds: float = 4.0
 
+    # --- Public link from this Mac (`make share` / `make share-stop` / `make share-status`) ---
+    # A free Cloudflare quick tunnel (no account, no card; the address changes on every start,
+    # no uptime guarantee, max 200 requests at once) in front of `share-proxy` (Caddy,
+    # infra/caddy/Caddyfile.share). `make share` restarts the API and chat screen with the public
+    # address (public_api_url, ui_allow_origins) and sign-up closed, and keeps the Mac awake.
+    share_compose_services: list[str] = ["share-proxy", "tunnel"]
+    share_url_pattern: str = r"https://[a-z0-9-]+\.trycloudflare\.com"
+    share_tunnel_wait_seconds: int = 90  # for the tunnel to print its address
+    share_start_wait_seconds: int = 180  # for the API (guard models) and chat screen to answer
+    share_check_timeout_seconds: float = 10.0
+    # Cloudflare now takes a while to publish a new quick-tunnel name in DNS (measured
+    # 2026-12-16: 11 and 21 minutes), so a running tunnel is always reused, never replaced, and
+    # `make share` waits for the name using DNS over HTTPS (local caches can't hide it).
+    share_public_wait_seconds: int = 2400
+    share_poll_seconds: int = 30
+    share_dns_over_https_url: str = "https://cloudflare-dns.com/dns-query"
+    share_state_file: Path = Path("data/share/state.json")  # pids + address (git-ignored)
+    share_api_log: Path = Path("~/.knowledge-api.log")
+    share_ui_log: Path = Path("~/.knowledge-ui.log")
+    share_signup_open: bool = False  # a reviewer gets the `evaluator` login; nobody signs up
+    share_keep_awake: bool = True  # `caffeinate` while shared (the Mac must stay on and online)
+    # Shown in the "How to evaluate" note in data/logins.txt (docs/EVALUATION.md explains them).
+    share_login_user: str = "evaluator"
+    share_try_questions: list[str] = [
+        "Which department overspent most in Q3 2026, and by how much?",
+        "When is the Manchester office closed, and why?",
+        "What is Northwind's current share price?",
+    ]
+
     # --- Backups (Step 10) ---
     # One folder per backup: Postgres dump, Qdrant snapshot, uploaded files, manifest.json with
     # checksums and counts. Kept for backup_keep_days; the `backup` service runs nightly.
@@ -685,14 +714,28 @@ class Settings(BaseSettings):
     # is one of the user's departments (or the user's departments include "all").
     everyone_role: str = "all"
     all_departments: str = "all"
-    # Demo/test users created by `make seed-users`. Their passwords are public demo logins, so
-    # they are set ONLY when app_env is "development" (never on a real server).
+    # Demo/test users created by `make seed-users`. Their passwords are NOT in the code: each
+    # comes from .env (DEMO_PASSWORD_<USERNAME>, made by `make setup`, shown only in
+    # data/logins.txt by `make logins`). They are set ONLY when app_env is "development".
+    # `evaluator` is the login for a reviewer opening the public link (`make share`): it reads
+    # every company document like the HR manager and can add private files, but is not an admin
+    # (it can't upload, change or delete company documents).
     demo_users: list[dict] = [
-        {"username": "hr_manager", "display_name": "HR Manager", "password": "hr-demo-2026",
+        {"username": "hr_manager", "display_name": "HR Manager",
          "roles": ["hr", "admin"], "departments": ["all"]},
         {"username": "staff_member", "display_name": "Staff Member",
-         "password": "staff-demo-2026", "roles": ["staff"], "departments": ["General", "IT"]},
+         "roles": ["staff"], "departments": ["General", "IT"]},
+        {"username": "evaluator", "display_name": "Evaluator",
+         "roles": ["hr"], "departments": ["all"]},
     ]  # fmt: skip
+    demo_password_hr_manager: SecretStr = SecretStr("")
+    demo_password_staff_member: SecretStr = SecretStr("")
+    demo_password_evaluator: SecretStr = SecretStr("")
+
+    def demo_password(self, username: str) -> str:
+        """A demo user's password from .env (DEMO_PASSWORD_<USERNAME>); "" when not set."""
+        secret = getattr(self, f"demo_password_{username}", None)
+        return secret.get_secret_value() if isinstance(secret, SecretStr) else ""
 
     @property
     def database_url(self) -> str:

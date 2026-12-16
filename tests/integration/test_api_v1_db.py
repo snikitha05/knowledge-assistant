@@ -87,7 +87,7 @@ async def login(api, user, password) -> dict:
 
 
 def demo_password(username: str) -> str:
-    return next(u["password"] for u in get_settings().demo_users if u["username"] == username)
+    return get_settings().demo_password(username)
 
 
 async def ask(api, headers, question, conversation_id=None) -> dict:

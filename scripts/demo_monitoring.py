@@ -41,7 +41,7 @@ QUESTIONS = [
 
 
 def login(api: httpx.Client, username: str) -> dict:
-    password = next(u["password"] for u in get_settings().demo_users if u["username"] == username)
+    password = get_settings().demo_password(username)
     resp = api.post("/api/v1/auth/login", data={"username": username, "password": password})
     resp.raise_for_status()
     return {"Authorization": f"Bearer {resp.json()['access_token']}"}

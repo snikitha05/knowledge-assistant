@@ -269,10 +269,13 @@ def test_login_page_gets_the_signup_link():
     assert 'custom_js = "/public/signup.js"' in (ROOT / ".chainlit" / "config.toml").read_text()
 
 
-def test_logins_file_has_the_signup_link_and_code():
+def test_logins_file_has_the_signup_link_and_code(monkeypatch):
     from pydantic import SecretStr
 
+    from scripts import write_logins
     from scripts.write_logins import render as logins
+
+    monkeypatch.setattr(write_logins, "share_state", lambda s: {})  # not the Mac's real state
 
     assert "closed" in logins(S)
     text = logins(S.model_copy(update={"signup_invite_code": SecretStr("AAAA-BBBB-CCCC")}))

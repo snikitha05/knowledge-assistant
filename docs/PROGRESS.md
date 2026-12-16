@@ -1,6 +1,6 @@
 # Progress
 
-**Current status:** Step 10, first half (production packaging, backups, load test, security, runbooks, GitHub CI) complete. Next: **Step 10, second half: cloud server, public HTTPS address, deploy over SSH**.
+**Current status:** Free public link from this Mac (`make share`) for the internship evaluation; Step 10, first half (production packaging, backups, load test, security, runbooks, GitHub CI) complete. Next: **Step 10, second half: cloud server, public HTTPS address, deploy over SSH**.
 
 ## Checklist
 - [x] Setup: tools installed, models chosen, git initialised, plan written (2026-12-11)
@@ -21,6 +21,8 @@
 - [ ] Step 10: Deployment (production Dockerfiles, CI/CD, HTTPS cloud server, backups, runbooks)
   - [x] 10a: production images, `docker-compose.prod.yml` + Caddy HTTPS (tried at https://localhost), nightly backups
         with a tested restore, 50-user load test, security check, 4 runbooks, private GitHub repo with CI (2026-12-13)
+  - [x] Extra (user request, 2026-12-16): free public link from this Mac (`make share`), demo passwords moved
+        out of the code into `.env`, `evaluator` login, "How to evaluate" note (`docs/EVALUATION.md`)
   - [ ] 10b: cloud server (Oracle Always Free or VPS), domain, public `https://…`, CD (images to GHCR, deploy over SSH),
         remaining runbooks (deploy, rotate secrets, add a user, alerts)
 
@@ -284,3 +286,36 @@
   - Tests: 882 unit (new: production files, Caddy, start-up helpers, versions, runbook commands, backups, CI check,
     load-test report, security exceptions), 1135 in `make test-all` (incl. 3 backup/restore integration tests, red
     team 115/115 attacks stopped, 60/60 normal), 27 worker. Lint clean.
+- **2026-12-16, security check before sharing the repo:** `.env`, `data/logins.txt` and real secrets were never
+  committed (every real `.env` value searched in all 25 commits; gitleaks over full history: no leaks; `.env.example`
+  only placeholders in every version). History rewritten once to drop the Claude co-author line (files, authors and
+  dates unchanged), force-pushed; backup bundle in the home folder. Claude Code attribution turned off.
+- **2026-12-16, free public link + demo logins (user request for an internship evaluation):**
+  - **Demo passwords out of the code:** `hr-demo-2026` / `staff-demo-2026` were in `config.py` (so in git history).
+    Now `DEMO_PASSWORD_HR_MANAGER` / `_STAFF_MEMBER` / `_EVALUATOR` in `.env` (typeable 4×5 characters, ~99 bits,
+    made by `make setup`), shown only in `data/logins.txt`. Re-seeded: the old passwords are refused (checked through
+    the public link too). `seed_users` clears a hash whose `.env` password is removed.
+  - **`evaluator`** = reviewer login: role `hr`, all departments (reads every document incl. salary bands), not an
+    admin (can't upload/change/delete company documents); can add private files ("My documents").
+  - **Option 2 (always-on free hosting) rejected after checking current terms:** the app needs ~4 GB RAM (bge-m3,
+    re-ranker, two guard models). Hugging Face Spaces' free 16 GB CPU now needs PRO ($9/month) for Docker/Gradio
+    Spaces (official docs); Render/Koyeb free = 512 MB; Oracle Always Free needs a card. Groq / Gemini free tiers
+    exist (no card, but limits are being cut: e.g. Gemini Flash ~20 requests/day reported) and Qdrant Cloud free
+    clusters suspend after 1 week idle. A cut-down demo (hosted embeddings, no guard models) would break "keep
+    guardrails on", so option 1 was used.
+  - **`make share` / `share-stop` / `share-status`** (`scripts/share.py`, settings `share_*`, runbook
+    `docs/runbooks/public-link.md`): compose profile `share` = `share-proxy` (Caddy 2.11, `Caddyfile.share`) +
+    `tunnel` (cloudflared 2026.12.0 quick tunnel, no account/card). API (no `--reload`) and UI restarted with the
+    public address, sign-up closed, `caffeinate`. Note + link + login written into `data/logins.txt`.
+  - **Cloudflare publishes a new quick-tunnel name slowly:** 11 min (first) and 21 min (second); before that the
+    edge answers "Origin DNS error"/530. Replacing a running tunnel throws its address away (happened once), so the
+    script reuses a running tunnel and waits (DNS over HTTPS, up to 40 min).
+  - **Tested through the public address from outside:** `/metrics`, `/docs`, `/openapi.json`, `/ready` → 404;
+    API without login → 401; wrong / old passwords → 401; `evaluator` → 200; sign-up → 403 (closed); the 3 note
+    questions answered with [S#] (IT £79,800; Manchester 15–18 Jan 2027, lifts; share price → refusal); source links
+    open (200); injection and off-topic refused; a private Word file uploaded, indexed, cited as "mine", then
+    deleted; Chainlit login + websocket handshake work. Not clicked through in a real browser by Claude.
+  - Sign-up invite code replaced (it was shown once in the chat by mistake).
+  - Tests: 908 unit (new `test_share.py`: share script, Caddy rules, logins note, passwords only in `.env`),
+    `make test-all` 1161 passed + 27 worker; lint clean.
+
