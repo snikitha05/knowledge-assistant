@@ -35,7 +35,11 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 # ---------- shared runtime base ----------
 FROM ${PYTHON_IMAGE} AS runtime
 # Security updates for the operating-system packages of the base image (`make security`).
-RUN apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
+# SECURITY_UPDATES (the build date, set by `make prod-build`) makes Docker run this step again on
+# a new day instead of reusing a cached layer with old packages (found 2026-12-17: a rebuild
+# kept passwd 4.17.4 although Debian had the fix for CVE-2026-150246).
+ARG SECURITY_UPDATES=unset
+RUN echo "security updates: ${SECURITY_UPDATES}" && apt-get update && apt-get upgrade -y --no-install-recommends && rm -rf /var/lib/apt/lists/*
 ENV PATH=/opt/venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \

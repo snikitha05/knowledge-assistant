@@ -38,7 +38,7 @@ jobs:
       - name: Build
         run: |
           cp .env.example .env
-          APP_VERSION=ci docker compose -f docker-compose.prod.yml build --pull api worker ui
+          APP_VERSION=ci docker compose -f docker-compose.prod.yml build --pull --build-arg SECURITY_UPDATES=$(date +%F) api worker ui
       - name: Scan the images (Trivy)
         run: |
           uv venv && uv pip install pydantic-settings

@@ -221,7 +221,7 @@ PROD := docker compose -f docker-compose.prod.yml $(if $(LOCAL),-f docker-compos
 VERSION ?= $(shell git rev-parse --short HEAD)
 
 prod-build: ## Build the production images (api, worker, ui) tagged VERSION (default: this commit)
-	APP_VERSION=$(VERSION) $(PROD) build --pull api worker ui
+	APP_VERSION=$(VERSION) $(PROD) build --pull --build-arg SECURITY_UPDATES=$$(date +%F) api worker ui
 
 prod-up: ## Start the production stack with images VERSION (remembers the previous one for rollback)
 	@python3 scripts/prod_version.py set $(VERSION)

@@ -267,3 +267,14 @@ def test_ci_workflow_runs_tests_redteam_and_quality_check():
     assert "eval.ci_check" in quality and "app/retrieval/**" in quality
     images = (ROOT / ".github" / "workflows" / "images.yml").read_text()
     assert "--skip-packages --skip-repo" in images
+
+
+def test_security_updates_are_not_cached_forever():
+    """A rebuild reused a cached `apt-get upgrade` layer with an old, vulnerable package
+    (2026-12-17); the build date is now part of that step."""
+    dockerfile = (ROOT / "docker" / "Dockerfile").read_text()
+    step = dockerfile.split("ARG SECURITY_UPDATES", 1)[1].split("\n\n", 1)[0]
+    assert "${SECURITY_UPDATES}" in step and "apt-get upgrade" in step
+    assert "--build-arg SECURITY_UPDATES=$$(date +%F)" in (ROOT / "Makefile").read_text()
+    workflow = (ROOT / ".github" / "workflows" / "images.yml").read_text()
+    assert "--build-arg SECURITY_UPDATES=$(date +%F)" in workflow
