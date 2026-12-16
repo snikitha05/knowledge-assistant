@@ -660,11 +660,17 @@ class Settings(BaseSettings):
     share_signup_open: bool = False  # a reviewer gets the `evaluator` login; nobody signs up
     share_keep_awake: bool = True  # `caffeinate` while shared (the Mac must stay on and online)
     # Shown in the "How to evaluate" note in data/logins.txt (docs/EVALUATION.md explains them).
-    share_login_user: str = "evaluator"
-    share_try_questions: list[str] = [
-        "Which department overspent most in Q3 2026, and by how much?",
+    share_login_user: str = "evaluator"  # staff level: General + IT documents
+    share_hr_login_user: str = "evaluator_hr"  # HR-manager level: every document
+    share_try_questions: list[str] = [  # all readable by the staff login
+        "How quickly will IT respond to a P1 incident?",
         "When is the Manchester office closed, and why?",
         "What is Northwind's current share price?",
+    ]
+    # Asked with both logins: refused for `evaluator`, answered for `evaluator_hr`.
+    share_permission_questions: list[str] = [
+        "What is the salary range for grade G4 Software Engineer II?",
+        "Which department overspent most in Q3 2026, and by how much?",
     ]
 
     # --- Backups (Step 10) ---
@@ -728,20 +734,24 @@ class Settings(BaseSettings):
     # Demo/test users created by `make seed-users`. Their passwords are NOT in the code: each
     # comes from .env (DEMO_PASSWORD_<USERNAME>, made by `make setup`, shown only in
     # data/logins.txt by `make logins`). They are set ONLY when app_env is "development".
-    # `evaluator` is the login for a reviewer opening the public link (`make share`): it reads
-    # every company document like the HR manager and can add private files, but is not an admin
-    # (it can't upload, change or delete company documents).
+    # Two reviewer logins for the public link (`make share`), to show permissions working:
+    # `evaluator` reads like `staff_member` (General + IT only, no HR salary bands);
+    # `evaluator_hr` reads everything like the HR manager. Neither is an admin (they can't upload,
+    # change or delete company documents); both can add private files ("My documents").
     demo_users: list[dict] = [
         {"username": "hr_manager", "display_name": "HR Manager",
          "roles": ["hr", "admin"], "departments": ["all"]},
         {"username": "staff_member", "display_name": "Staff Member",
          "roles": ["staff"], "departments": ["General", "IT"]},
-        {"username": "evaluator", "display_name": "Evaluator",
+        {"username": "evaluator", "display_name": "Evaluator (staff)",
+         "roles": ["staff"], "departments": ["General", "IT"]},
+        {"username": "evaluator_hr", "display_name": "Evaluator (HR)",
          "roles": ["hr"], "departments": ["all"]},
     ]  # fmt: skip
     demo_password_hr_manager: SecretStr = SecretStr("")
     demo_password_staff_member: SecretStr = SecretStr("")
     demo_password_evaluator: SecretStr = SecretStr("")
+    demo_password_evaluator_hr: SecretStr = SecretStr("")
 
     def demo_password(self, username: str) -> str:
         """A demo user's password from .env (DEMO_PASSWORD_<USERNAME>); "" when not set."""

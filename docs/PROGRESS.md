@@ -25,6 +25,8 @@
         out of the code into `.env`, `evaluator` login, "How to evaluate" note (`docs/EVALUATION.md`)
   - [x] Extra (2026-12-16): public link moved to Tailscale Funnel (fixed address, no warning page),
         Northwind branding instead of Chainlit, `make share-check`
+  - [x] Extra (2026-12-17): two reviewer logins, `evaluator` (staff) and `evaluator_hr` (HR manager), to show
+        permissions; note suggests the salary question with each
   - [ ] 10b: cloud server (Oracle Always Free or VPS), domain, public `https://…`, CD (images to GHCR, deploy over SSH),
         remaining runbooks (deploy, rotate secrets, add a user, alerts)
 
@@ -346,4 +348,11 @@
     working source links, refusal, injection refused, Chainlit login + websocket, private upload cited and deleted).
     Not looked at in a real browser by Claude.
   - The old Cloudflare tunnel container was removed (the trycloudflare link no longer works).
+- **2026-12-17, two reviewer logins:** `evaluator` is now staff level (role `staff`, General + IT, like
+  `staff_member`); new `evaluator_hr` (role `hr`, all departments, like `hr_manager` but not an admin; password
+  `DEMO_PASSWORD_EVALUATOR_HR` in `.env`). The note in `data/logins.txt` and `docs/EVALUATION.md` explain both and
+  suggest asking the salary question (and the Q3 budget question) with each; the note's first question changed
+  to an IT table question (P1 response time) because the staff login can't read Finance. `make share-check`
+  (33 checks, all PASS): both logins, neither can upload company documents (403), salary + budget refused for
+  `evaluator` and answered for `evaluator_hr` (£52,000 to £68,000; IT £79,800).
 

@@ -65,12 +65,33 @@ def test_setup_makes_strong_passwords_that_can_be_typed():
     assert not set(a) & set("01ilo")  # no look-alike characters
 
 
-def test_evaluator_reads_everything_but_is_not_an_admin():
+def test_two_reviewer_logins_show_permissions_and_neither_is_an_admin():
     s = settings()
     users = {u["username"]: u for u in s.demo_users}
-    ev = users[s.share_login_user]
-    assert ev["departments"] == ["all"] and "hr" in ev["roles"]
-    assert not set(ev["roles"]) & set(s.document_admin_roles)  # can't change company files
+    staff, hr = users[s.share_login_user], users[s.share_hr_login_user]
+    # staff login reads exactly like staff_member; HR login every department like hr_manager
+    assert (staff["roles"], staff["departments"]) == (
+        users["staff_member"]["roles"], users["staff_member"]["departments"])  # fmt: skip
+    assert hr["departments"] == users["hr_manager"]["departments"] == ["all"]
+    assert "hr" in hr["roles"] and "hr" not in staff["roles"]
+    for u in (staff, hr):
+        assert not set(u["roles"]) & set(s.document_admin_roles)  # can't change company files
+
+
+def test_permission_questions_need_hr_access():
+    """The note's permission questions are about HR-only or Finance documents (so the staff login
+    is refused); its other questions are all readable by the staff login."""
+    from app.core.access import AccessScope
+
+    s = settings()
+    users = {u["username"]: u for u in s.demo_users}
+    staff = AccessScope.of("x", users[s.share_login_user]["roles"],
+                           users[s.share_login_user]["departments"])  # fmt: skip
+    hr = AccessScope.of("y", users[s.share_hr_login_user]["roles"],
+                        users[s.share_hr_login_user]["departments"])  # fmt: skip
+    assert hr.all_departments() and not staff.all_departments()
+    assert {"hr", "finance"}.isdisjoint(staff.departments)
+    assert len(s.share_permission_questions) == 2 and "salary" in s.share_permission_questions[0]
 
 
 # --- the share script ---------------------------------------------------------------------------
@@ -214,12 +235,17 @@ def test_tailscale_keeps_its_login_and_waits_for_it():
 # --- the logins file and the note for the reviewer --------------------------------------------
 
 
-def test_logins_file_has_the_link_login_and_note(monkeypatch):
+def test_logins_file_has_the_link_both_logins_and_note(monkeypatch):
     monkeypatch.setenv("DEMO_PASSWORD_EVALUATOR", "abcde-fghjk-mnpqr-stuvw")
+    monkeypatch.setenv("DEMO_PASSWORD_EVALUATOR_HR", "hrhrh-hrhrh-hrhrh-hrhrh")
     s = settings()
     text = write_logins.share_text(s, {"url": URL, "started": "2026-12-16 22:06"})
-    assert URL in text and f"Username:  {s.share_login_user}" in text
-    assert "Password:  abcde-fghjk-mnpqr-stuvw" in text
+    assert URL in text
+    for user, password in ((s.share_login_user, "abcde-fghjk-mnpqr-stuvw"),
+                           (s.share_hr_login_user, "hrhrh-hrhrh-hrhrh-hrhrh")):  # fmt: skip
+        assert f"Username:  {user}" in text and f"Password:  {password}" in text
+    assert all(q in text for q in s.share_permission_questions)
+    assert "Logout" in text
     assert all(q in text for q in s.share_try_questions)
     assert "How to evaluate this project" in text and "make share-stop" in text
     assert "stays the same" in text and "Northwind Knowledge Assistant" in text
