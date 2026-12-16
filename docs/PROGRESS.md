@@ -1,6 +1,6 @@
 # Progress
 
-**Current status:** Fixed public link from this Mac (`make share`, Tailscale Funnel: https://northwind-assistant.tail0b94d5.ts.net) for the internship evaluation; Step 10, first half (production packaging, backups, load test, security, runbooks, GitHub CI) complete. Next: **Step 10, second half: cloud server, public HTTPS address, deploy over SSH**.
+**Current status:** All steps done (2026-12-17). The cloud server of Step 10 was replaced, at the user's request, by the free public link from this Mac (`make share`, Tailscale Funnel: https://northwind-assistant.tail0b94d5.ts.net); monthly cost £0. Final re-check of every step on the live system done; handover in `docs/HANDOVER.md`.
 
 ## Checklist
 - [x] Setup: tools installed, models chosen, git initialised, plan written (2026-12-11)
@@ -18,7 +18,7 @@
   - [x] 8c: first run (50 quick questions) = baseline `eval/reports/baseline_quick.json` (2026-12-12)
 - [x] Step 9: Prompt optimisation (versioned prompts, promptfoo, DSPy, settings sweep) (2026-12-12)
 - [x] Step 9b: My documents (private per-user uploads, limits, file-type checks, delete) and Sign up with demo accounts (2026-12-13)
-- [ ] Step 10: Deployment (production Dockerfiles, CI/CD, HTTPS cloud server, backups, runbooks)
+- [x] Step 10: Deployment (production Dockerfiles, CI, public HTTPS link, backups, runbooks) (2026-12-17)
   - [x] 10a: production images, `docker-compose.prod.yml` + Caddy HTTPS (tried at https://localhost), nightly backups
         with a tested restore, 50-user load test, security check, 4 runbooks, private GitHub repo with CI (2026-12-13)
   - [x] Extra (user request, 2026-12-16): free public link from this Mac (`make share`), demo passwords moved
@@ -27,8 +27,10 @@
         Northwind branding instead of Chainlit, `make share-check`
   - [x] Extra (2026-12-17): two reviewer logins, `evaluator` (staff) and `evaluator_hr` (HR manager), to show
         permissions; note suggests the salary question with each
-  - [ ] 10b: cloud server (Oracle Always Free or VPS), domain, public `https://…`, CD (images to GHCR, deploy over SSH),
-        remaining runbooks (deploy, rotate secrets, add a user, alerts)
+  - [x] 10b (replaced at the user's request, 2026-12-17): instead of a cloud server, the free Tailscale Funnel
+        link from this Mac (real certificate, padlock); CD over SSH not needed; adding users and alerts are
+        covered in `docs/HANDOVER.md`
+- [x] Final re-check of every step's "Done when" on the live system + `docs/HANDOVER.md` (2026-12-17)
 
 ## Notes / decisions log
 - **2026-12-11, machine:** macOS 27, Apple Silicon, 16 GB RAM, 342 GB free. Git, Docker (8 GB allotted) and Make were already installed.
@@ -355,4 +357,36 @@
   to an IT table question (P1 response time) because the staff login can't read Finance. `make share-check`
   (33 checks, all PASS): both logins, neither can upload company documents (403), salary + budget refused for
   `evaluator` and answered for `evaluator_hr` (£52,000 to £68,000; IT £79,800).
+- **2026-12-17, final re-check of every step + handover (`docs/HANDOVER.md`):**
+  - **Every "Done when" checked again on the live system:** `/health` ok, `/ready` all four ok, Grafana and the
+    Qdrant dashboard open; re-uploading all 15 samples (every format) → "unchanged, skipped", right departments;
+    OCR preview reads the scanned notice; 82 passages, all with heading path / department / roles, each
+    spreadsheet sheet one whole chunk; parental leave: hr_manager 16 weeks from the leave policy, staff_member
+    refused with no sources; cache: search 1.8 s → 4 ms, whole answer 5.8 → 1.3 s; [S#] markers match the
+    sources, CEO's favourite colour refused; source file link opens; 👍/👎 stored (a second click updates it);
+    21 operations in `/docs`; injection blocked for both users; phone number only as `<PHONE_NUMBER>` in the log;
+    30 questions in 0.6 s → 10 answered, 20 "please slow down"; Langfuse 3 traces with every step timed;
+    Grafana 3 dashboards, 5 alert rules healthy, Prometheus target up; eval quick **PASS** (every score equal to
+    the baseline, 0 leaks); red team 115/115 stopped, 60/60 normal; `make share-check` 30/30 PASS; backup +
+    restore check OK (16 documents, 4 users, 262 messages, 82 passages, 16 files); GitHub CI green.
+  - **Flaky OCR test fixed:** measured in the worker, Tesseract misread 8 of 1,200 random 6-letter codes
+    (M→U, X→K, W→IW, a space inside TT) and 0 of 1,200 digit codes. The test's code now uses digits 2–9:
+    36 / 36 real end-to-end runs passed.
+  - **Bug: a document deleted while it was being auto-indexed stayed searchable.** Found as passages of
+    `e2e_scan_HFAXAT.png` (an old OCR test upload) in the real index with no database row. The indexer wrote
+    passages after the delete, then crashed on the deleted row (StaleDataError), so its sweep never ran.
+    Fix: removal deletes passages, row, passages again; the indexer loads documents one by one and, when its
+    row is gone, deletes what it just wrote. Integration test reproduces the race (fails on the old code).
+    The orphan was swept with `make index`.
+  - **Bug: a meaningless fragment shown.** "How many days of sick leave are paid in full?" → "These days are
+    paid in full [S2]." The model cited [S2] (handbook) for a fact in [S1] (leave table); the checker removed
+    it but kept the follow-on sentence. Fix: `citation_repair` (a true sentence under the wrong marker is
+    moved to the best-ranked given passage that passes the same check) and `citation_drop_dangling`
+    (a "These/It/They…" sentence right after a removed one is removed). Eval quick unchanged (PASS).
+  - **Bug: `make up` / `make share` failed after `make langfuse-off`.** `make wait` counted Langfuse's
+    deliberately stopped containers ("Exited (137)") as failures. It now judges stopped containers only for
+    the services `make up` starts; running ones must still be healthy (checked both ways).
+  - New commands: `make remove-document FILE=…` (company documents only, never a private file) and
+    `make disable-user NAME=…`.
+  - Tests: 930+ unit, `make test-all` 1,187 passed + 27 in the worker container, lint clean.
 

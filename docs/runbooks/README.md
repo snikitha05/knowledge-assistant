@@ -10,9 +10,11 @@ Short, step-by-step instructions for looking after the Knowledge Assistant. Each
 | Adding many company documents at once | [add-documents.md](add-documents.md) |
 | A new version broke something | [rollback.md](rollback.md) |
 | Someone outside needs to try it, without a server (free public link, Tailscale Funnel) | [public-link.md](public-link.md) |
+| Removing a company document, adding a user, locking someone out, what an alert means | [../HANDOVER.md](../HANDOVER.md) (sections 2, 3 and 5) |
 
-Coming with the cloud server (second half of Step 10): deploy, rotate secrets, add a user,
-what to do when an alert fires.
+Adding users and what to do when an alert fires are in `docs/HANDOVER.md`. The cloud server
+(deploy over SSH, rotating secrets on a server) was replaced by the free public link from this
+Mac, so those runbooks were not needed.
 
 ## Two places the assistant can run
 

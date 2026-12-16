@@ -25,7 +25,12 @@ For each sentence (or bullet line) of the model's reply:
      2027 calendar by relabelling its dates (`citation_strict_periods`).
    A "not found" sentence stays a "not found" sentence even if it carries a marker
    ("there is no data for 2025 [S1]"): it is never counted as a supported fact.
-5. If fewer than `answer_min_supported_sentences` sentences survive, the answer is refused.
+   If the cited passage fails but another passage the model was given passes the same check,
+   the marker is moved to that passage (`citation_repair`): the model put a true fact under
+   the wrong number. The sentence is shown with the passage that supports it.
+5. A sentence that refers back ("These days…", "It…") right after a removed sentence is removed
+   too (`citation_drop_dangling`): on its own it would mean nothing.
+6. If fewer than `answer_min_supported_sentences` sentences survive, the answer is refused.
 
 `CitationFilter` works on one sentence at a time, so streamed answers are checked as they come
 in and a removed sentence is never shown. `SentenceSplitter` cuts the streamed text into
@@ -54,6 +59,11 @@ YEAR = re.compile(r"^(?:19|20)\d\d$")
 QUARTER = re.compile(r"\bQ[1-4](?:\s+(?:19|20)\d\d)?\b")
 WORD = re.compile(r"[a-z0-9£€$%]+(?:'[a-z]+)?")
 BULLET = re.compile(r"^\s*(?:[-*•]|\d+[.)])\s+")
+# A sentence that starts by pointing back at the one before ("These days are paid in full").
+REFERS_BACK = re.compile(
+    r"^\s*(?:(?:[-*•]|\d+[.)])\s+)?(?:these|this|that|those|they|it|its|their|such|he|she|his|her)\b",
+    re.IGNORECASE,
+)
 NOT_FOUND = re.compile(
     r"(couldn'?t|could not|can'?t|cannot|unable to|did not|didn'?t) (find|locate|see)"
     r"|(is|are) not (mentioned|covered|included|stated|given|specified|provided|available)"
@@ -101,6 +111,7 @@ class Checked:
     cited: list[int] = field(default_factory=list)
     reason: str = ""  # why it was removed
     new_line: bool = False
+    repaired_from: list[int] = field(default_factory=list)  # markers the model wrote, if moved
 
 
 def normalise_quotes(text: str) -> str:
@@ -342,9 +353,26 @@ def check_sentence(segment: Segment, passages: list[str], settings: Settings,
     if settings.citation_overlap_check:
         problem = support_problem(plain, [passages[n - 1] for n in valid], settings, question,
                                   known)  # fmt: skip
+        if problem and settings.citation_repair:
+            for n in range(1, len(passages) + 1):  # best-ranked supporting passage first
+                if n not in valid and not support_problem(plain, [passages[n - 1]], settings,
+                                                          question, known):  # fmt: skip
+                    return Checked(_point_to(text, n), "fact", [n], new_line=segment.new_line,
+                                   repaired_from=valid)  # fmt: skip
         if problem:
             return Checked(plain, "removed", valid, reason=problem, new_line=segment.new_line)
     return Checked(_retag(text, valid, len(passages)), "fact", valid, new_line=segment.new_line)
+
+
+def _point_to(text: str, n: int) -> str:
+    """The sentence with its markers replaced by one marker, [Sn], where the first one was."""
+    seen = []
+
+    def swap(_m: re.Match) -> str:
+        seen.append(1)
+        return f"[S{n}]" if len(seen) == 1 else ""
+
+    return _retag(CITE_GROUP.sub(swap, text), [n], n)
 
 
 def _retag(text: str, valid: list[int], count: int) -> str:
@@ -378,6 +406,7 @@ class CitationFilter:
         self.removed: list[Checked] = []
         self.cited: list[int] = []
         self.known_numbers: set[str] = set()  # numbers in sentences already supported
+        self.last_removed = False  # was the previous sentence removed?
 
     @property
     def open(self) -> bool:
@@ -387,8 +416,13 @@ class CitationFilter:
         """Check one sentence; return the sentences that may be shown now."""
         c = check_sentence(segment, self.passages, self.settings, self.question,
                            self.known_numbers)  # fmt: skip
+        if (c.kind == "fact" and self.last_removed and self.settings.citation_drop_dangling
+                and REFERS_BACK.match(strip_citations(c.text))):  # fmt: skip
+            c = Checked(strip_citations(c.text), "removed", c.cited,
+                        reason="refers to a removed sentence", new_line=c.new_line)  # fmt: skip
         if c.kind != "removed" and self.post is not None:
             c = self.post(c)
+        self.last_removed = c.kind == "removed" and c.reason != "empty"
         if c.kind == "removed":
             self.removed.append(c)
             return []

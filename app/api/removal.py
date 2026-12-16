@@ -74,10 +74,15 @@ async def remove_document(
     if busy:
         raise DocumentBusy(doc.filename)
     store = store or VectorStore(settings=s)
-    await asyncio.to_thread(store.delete_document, str(doc.id))
     doc_id, filename, private = doc.id, doc.filename, doc.owner_id is not None
+    # Passages, row, passages again. The first pass fails cleanly (nothing changed) if the
+    # search index is down. The second removes passages an indexing run still busy with this
+    # document wrote meanwhile; an indexing run that finishes later finds the row gone and
+    # deletes its own passages (app/retrieval/indexer.py).
+    await asyncio.to_thread(store.delete_document, str(doc_id))
     await session.delete(doc)  # upload jobs go with it (ON DELETE CASCADE)
     await session.commit()
+    await asyncio.to_thread(store.delete_document, str(doc_id))
     removed_files = await delete_unused_files(session, paths, s)
     if clear_cache:
         await clear_search_cache(s)
@@ -99,9 +104,11 @@ async def remove_user_files(session: AsyncSession, owner_id: uuid.UUID,
     count = 0
     for doc in list(docs):
         paths, _busy = await stored_paths(session, doc)
-        await asyncio.to_thread(store.delete_document, str(doc.id))
-        await session.delete(doc)
+        doc_id = str(doc.id)
+        await asyncio.to_thread(store.delete_document, doc_id)  # before and after the row,
+        await session.delete(doc)  # as in remove_document
         await session.commit()
+        await asyncio.to_thread(store.delete_document, doc_id)
         await delete_unused_files(session, paths, s)
         count += 1
     return count

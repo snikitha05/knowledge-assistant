@@ -123,3 +123,53 @@ async def test_index_search_reindex_and_remove(sessionmaker, test_db_settings, s
         state = {d.id: (d.indexed_version, d.chunk_count) for d in rows}
     assert state[travel.id] == (2, 1)
     assert state[salary.id] == (None, None)
+
+
+async def test_document_deleted_while_indexing_stays_deleted(sessionmaker, test_db_settings,
+                                                             store, embedder):  # fmt: skip
+    """An admin removes a file seconds after uploading it, while the API is still indexing it:
+    the indexer must not leave the deleted document's passages searchable (this happened once,
+    to a test upload, and the passages stayed in the real index until the next indexing run)."""
+    import asyncio
+
+    from app.api.removal import remove_document
+    from app.core.db import make_engine, make_sessionmaker
+
+    victim = await add_doc(sessionmaker, policy())
+    other = await add_doc(sessionmaker, policy(), department="General")
+
+    def remove_victim() -> None:
+        async def run():  # the admin's delete, on its own connection (as in the API)
+            engine = make_engine(test_db_settings)
+            try:
+                async with make_sessionmaker(engine)() as session:
+                    doc = await session.get(Document, victim.id)
+                    await remove_document(session, doc, test_db_settings, store=store,
+                                          clear_cache=False)  # fmt: skip
+            finally:
+                await engine.dispose()
+
+        asyncio.run(run())
+
+    class DeleteDuringWrite:
+        """The real store, but the victim is removed just before its passages are written."""
+
+        def __getattr__(self, name):
+            return getattr(store, name)
+
+        def replace_document(self, doc_id, points):
+            if doc_id == str(victim.id):
+                remove_victim()
+            return store.replace_document(doc_id, points)
+
+    results = await index_documents(sessionmaker, embedder, DeleteDuringWrite(),
+                                    store.settings, only={victim.id, other.id})  # fmt: skip
+    by_file = {r.filename: r for r in results}
+    assert by_file[victim.filename].status == IndexStatus.REMOVED
+    assert by_file[victim.filename].note == "deleted while indexing"
+    assert by_file[other.filename].status == IndexStatus.INDEXED  # the rest of the run went on
+    assert store.count(str(victim.id)) == 0
+    assert store.count(str(other.id)) >= 1
+    async with sessionmaker() as session:
+        assert await session.get(Document, victim.id) is None
+        assert (await session.get(Document, other.id)).indexed_version == 1

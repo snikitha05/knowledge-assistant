@@ -202,6 +202,15 @@ class Settings(BaseSettings):
     # Step 9: years and quarters ("2026", "Q4 2026") must be in a cited passage itself, not only
     # in the question (stops a 2027 calendar being relabelled as 2026).
     citation_strict_periods: bool = True
+    # 2026-12-17: the model sometimes puts the wrong marker on a true sentence ("Sick leave is 10
+    # working days [S2]" where only [S1] says so). If the cited passage fails the check but
+    # another passage it was given passes the very same check, the marker is moved to that
+    # passage instead of removing the sentence. (Every passage given is already filtered by
+    # access and scanned, so this can't show anything the user may not read.)
+    citation_repair: bool = True
+    # A sentence that refers back ("These days are paid in full", "It is …") right after a
+    # removed sentence is removed too: without the removed sentence it means nothing.
+    citation_drop_dangling: bool = True
     # Fewer supported sentences than this → the whole answer becomes the polite refusal.
     # Nothing is streamed until this many sentences have passed the check.
     answer_min_supported_sentences: int = 1

@@ -7,6 +7,7 @@ LLM_MODEL ?= qwen3:8b
 .DEFAULT_GOAL := help
 .PHONY: help setup up up-all langfuse-off down run worker ui test test-all test-worker lint format eval eval-full eval-accept eval-focus eval-points sweep dspy promptfoo redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users create-user demo-retrieval ask demo-answers dashboards demo-monitoring logins metrics demo-cleanup \
 	backup backups restore-check restore loadtest loadtest-api security ci-check ci-accept \
+	remove-document disable-user \
 	prod-build prod-up prod-up-local prod-down prod-ps prod-logs prod-backup prod-restore-check prod-restore prod-rollback prod-versions \
 	share share-stop share-status share-check
 
@@ -31,11 +32,14 @@ langfuse-off: ## Stop only Langfuse (frees ~3 GB; traces are kept, `make up-all`
 down: ## Stop all Docker services (data is kept)
 	$(COMPOSE) --profile observability down
 
+# Running containers must be healthy; a stopped container only counts for the services
+# `make up` starts (Langfuse stopped by `make langfuse-off` is not a failure).
 wait: ## Wait until every running container is healthy
-	@for i in $$(seq 1 60); do \
-	  if ! $(COMPOSE) ps -a --format '{{.Status}}' | grep -qE 'starting|unhealthy|Restarting|Exited'; then echo "All services healthy."; exit 0; fi; \
+	@core="$$($(COMPOSE) config --services)"; for i in $$(seq 1 60); do \
+	  if ! { $(COMPOSE) ps --format '{{.Status}}'; $(COMPOSE) ps -a --format '{{.Status}}' $$core; } \
+	    | grep -qE 'starting|unhealthy|Restarting|Exited'; then echo "All services healthy."; exit 0; fi; \
 	  sleep 3; \
-	done; echo "Some services are not healthy:"; $(COMPOSE) ps; exit 1
+	done; echo "Some services are not healthy:"; $(COMPOSE) ps -a; exit 1
 
 model: ## Download the AI model into Ollama
 	ollama pull $(LLM_MODEL)
@@ -76,6 +80,12 @@ seed-users: migrate ## Create the demo users (hr_manager, staff_member) with dem
 # would override the `departments` setting. The password is asked for (hidden).
 create-user: migrate ## Create/update a user: make create-user NAME=alex ROLES=hr DEPTS=HR,General
 	@$(UV) run python scripts/create_user.py "$(NAME)" --roles "$(ROLES)" --departments "$(DEPTS)"
+
+disable-user: migrate ## Stop a user logging in (their data is kept; make create-user NAME=… switches them back on)
+	@$(UV) run python scripts/create_user.py "$(NAME)" --deactivate
+
+remove-document: migrate ## Remove one company document everywhere: make remove-document FILE=old_policy.pdf
+	@$(UV) run python scripts/remove_document.py "$(FILE)"
 
 demo-cleanup: migrate ## Delete expired demo accounts (from Sign up) and their files (the API also does it hourly)
 	$(UV) run python scripts/demo_cleanup.py

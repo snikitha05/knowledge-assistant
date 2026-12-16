@@ -148,10 +148,37 @@ def test_unrelated_sentence_citing_a_real_source_is_removed():
     assert c.kind == "removed" and "words" in c.reason
 
 
-def test_cited_wrong_passage_is_removed():
-    # The fact is true, but [S1] (parental leave) doesn't say it.
+def test_cited_wrong_passage_is_moved_to_the_passage_that_says_it():
+    # The fact is true, but [S1] (parental leave) doesn't say it; [S2] (hotels) does.
     c = check("London hotels cost at most £180 per night [S1].")
-    assert c.kind == "removed"
+    assert c.kind == "fact" and c.cited == [2] and c.repaired_from == [1]
+    assert c.text == "London hotels cost at most £180 per night [S2]."
+
+
+def test_cited_wrong_passage_is_removed_without_repair():
+    s = Settings(_env_file=None, citation_repair=False)
+    c = check_sentence(Segment("London hotels cost at most £180 per night [S1]."), PASSAGES, s)
+    assert c.kind == "removed" and "180" in c.reason
+
+
+def test_repair_never_rescues_an_unsupported_sentence():
+    # No passage says 20 weeks or names Priya: still removed, whatever it cites.
+    assert check("The primary carer gets 20 weeks of parental leave [S2].").kind == "removed"
+    assert check("The Head of IT is Priya Shah [S1].").kind == "removed"
+    # An uncited sentence is not given a marker: the model must cite.
+    assert check("London hotels cost at most £180 per night.").reason == "no citation"
+
+
+def test_repair_picks_the_best_ranked_supporting_passage():
+    passages = ["Unrelated text about parking.", "London hotel cap: £180 per night.",
+                "Hotels in London: at most £180 per night."]  # fmt: skip
+    c = check_sentence(Segment("London hotels cost at most £180 per night [S1]."), passages, S)
+    assert c.cited == [2] and c.text.endswith("[S2].")
+
+
+def test_repair_replaces_every_marker_group_with_one():
+    c = check("London hotels cost at most £180 [S1] per night [S1, S3].")
+    assert c.kind == "fact" and c.text == "London hotels cost at most £180 [S2] per night."
 
 
 def test_overlap_check_can_be_switched_off():
@@ -372,3 +399,54 @@ def test_a_passage_number_cannot_complete_a_sum_or_difference():
     f = filter_answer("Leave rises by 1 day for every 2 full years [S1]. You get 29 days [S1].",
                       LEAVE, S)  # fmt: skip
     assert [r.reason for r in f.removed] == ["number 29 is not in the cited passage"]
+
+
+# ---------- 2026-12-17: wrong marker on a true fact, and sentences left dangling ----------
+SICK = [
+    "2. Leave entitlements\n| Leave type | Entitlement | Pay |\n| Sick leave | 10 working days "
+    "per rolling 12 months | Full pay |",
+    "5. Pay and benefits\nSalaries are paid monthly on the last working day of the month. "
+    "Annual leave is 25 days plus public holidays.",
+]
+
+
+def test_sick_leave_answer_seen_live_is_repaired():
+    # qwen3:8b's real reply: the fact sits in [S1] but it cited [S2]. Before the fix only the
+    # second sentence survived ("These days are paid in full [S2].") and made no sense.
+    raw = ("Sick leave provides 10 working days per rolling 12 months [S2]. "
+           "These days are paid in full [S2].")  # fmt: skip
+    f = filter_answer(raw, SICK, S, question="How many days of sick leave are paid in full?")
+    assert f.text().startswith("Sick leave provides 10 working days per rolling 12 months [S1].")
+    assert not f.refused
+
+
+def test_sentence_referring_to_a_removed_sentence_is_removed():
+    s = Settings(_env_file=None, citation_repair=False)
+    raw = ("Sick leave provides 10 working days per rolling 12 months [S2]. "
+           "These days are paid in full [S2].")  # fmt: skip
+    f = filter_answer(raw, SICK, s)
+    assert f.refused and f.text() == ""
+    assert [r.reason for r in f.removed] == ["number 10 is not in the cited passage",
+                                             "refers to a removed sentence"]  # fmt: skip
+
+
+def test_referring_back_is_fine_after_a_kept_sentence():
+    raw = ("Sick leave provides 10 working days per rolling 12 months [S1]. "
+           "These days are paid in full [S1].")  # fmt: skip
+    f = filter_answer(raw, SICK, S)
+    assert not f.removed and "These days are paid in full [S1]." in f.text()
+
+
+def test_dangling_rule_can_be_switched_off():
+    s = Settings(_env_file=None, citation_repair=False, citation_drop_dangling=False)
+    raw = ("Sick leave provides 10 working days per rolling 12 months [S2]. "
+           "These days are paid in full [S2].")  # fmt: skip
+    assert filter_answer(raw, SICK, s).text() == "These days are paid in full [S2]."
+
+
+@pytest.mark.parametrize("start", ["This", "It", "They", "Those", "- These", "Its"])
+def test_refers_back_words(start):
+    s = Settings(_env_file=None, citation_repair=False)
+    raw = f"The car allowance is £900 [S1]. {start} days are paid in full [S2]."
+    f = filter_answer(raw, SICK, s)
+    assert [r.reason for r in f.removed][-1] == "refers to a removed sentence"

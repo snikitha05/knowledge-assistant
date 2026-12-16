@@ -65,3 +65,15 @@ def test_langfuse_web_has_the_heap_it_needs():
     heap = int(web["environment"]["NODE_OPTIONS"].split("--max-old-space-size=")[1].split()[0])
     assert heap >= 1280
     assert _to_mb(web["mem_limit"]) >= heap + 400
+
+
+def test_make_wait_ignores_langfuse_stopped_on_purpose():
+    """`make langfuse-off` leaves Langfuse containers "Exited (137)", the same code as a crash.
+    `make wait` (used by `make up` and `make share`) failed on them until 2026-12-17; stopped
+    containers now count only for the services `make up` starts."""
+    makefile = (Path(__file__).parents[2] / "Makefile").read_text()
+    wait = makefile.split("\nwait:", 1)[1].split("\n\n", 1)[0]
+    assert "config --services" in wait  # the services `make up` starts
+    assert "ps -a --format '{{.Status}}' $$core" in wait  # stopped ones only among those
+    assert "ps --format '{{.Status}}'" in wait  # every running one must be healthy
+    assert "langfuse-web langfuse-worker clickhouse minio" in makefile  # what langfuse-off stops

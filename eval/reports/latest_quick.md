@@ -1,6 +1,6 @@
 # Evaluation scorecard: **PASS**
 
-Run `20261213_100618_quick` · subset `quick` (50 questions) · 2026-12-13T10:06:18
+Run `20261217_013130_quick` · subset `quick` (50 questions) · 2026-12-17T01:31:30
 
 Model `qwen3:8b`, prompt `answer@4`, judge `qwen3:8b`, k = 5
 Compared with baseline `20261212_230022_answer-v4_quick`.
@@ -23,8 +23,8 @@ Compared with baseline `20261212_230022_answer-v4_quick`.
 
 ## Speed and cost
 
-- Time per answer: median 10.27 s, slowest 5% over 20.56 s; first word after 5.06 s (median); whole run 8.83 min
-- Tokens: 73,658 in + 1,513 out (about 1,503 per question)
+- Time per answer: median 8.35 s, slowest 5% over 22.16 s; first word after 3.56 s (median); whole run 8.96 min
+- Tokens: 73,933 in + 1,513 out (about 1,509 per question)
 - Cost: £0: the model runs locally (set a price per million tokens in the settings to compare with a paid service)
 
 ## By question type

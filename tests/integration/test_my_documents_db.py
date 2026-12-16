@@ -288,7 +288,7 @@ async def test_expired_demo_account_is_locked_out_then_cleaned_up(env, api_setti
     store = Store()
     removed = await cleanup_expired_demo_users(sm, api_settings, store=store)
     assert (name, 1) in removed and all(u != keep for u, _ in removed)
-    assert store.deleted == [job["document_id"]]
+    assert set(store.deleted) == {job["document_id"]}
     async with sm() as s:
         assert (await s.execute(select(User).where(User.username == name))).first() is None
         assert await s.get(Document, uuid.UUID(job["document_id"])) is None
