@@ -722,7 +722,9 @@ class Settings(BaseSettings):
     ]  # fmt: skip
 
     # --- Security check (Step 10, `make security`) ---
-    security_trivy_image: str = "aquasec/trivy:0.77.0"
+    # From GitHub's registry (same image as Docker Hub's aquasec/trivy): Docker Hub refused
+    # GitHub Actions' shared machines with "429 Too Many Requests" (2026-12-17).
+    security_trivy_image: str = "ghcr.io/aquasecurity/trivy:0.77.0"
     security_severity: str = "HIGH,CRITICAL"
     security_images: list[str] = [
         "knowledge-assistant-api", "knowledge-assistant-worker", "knowledge-assistant-ui",
