@@ -278,6 +278,11 @@ class Settings(BaseSettings):
     ui_host: str = "127.0.0.1"
     ui_port: int = 8001
     ui_api_url: str = "http://localhost:8000"  # how the chat screen reaches the API
+    # Branding (also `name`/`description` in .chainlit/config.toml, checked by a unit test).
+    # Logos, favicon and the link-preview picture are in public/ (logo_light/dark.svg, og.png).
+    ui_app_name: str = "Northwind Knowledge Assistant"
+    ui_app_description: str = "Answers from company documents, with a source for every fact."
+    ui_meta_image_path: str = "/public/og.png"  # picture shown when the link is pasted in a chat
     ui_request_timeout_seconds: float = 180.0
     ui_upload_poll_seconds: float = 2.0
     ui_upload_wait_seconds: int = 600
@@ -628,20 +633,26 @@ class Settings(BaseSettings):
     healthcheck_timeout_seconds: float = 4.0
 
     # --- Public link from this Mac (`make share` / `make share-stop` / `make share-status`) ---
-    # A free Cloudflare quick tunnel (no account, no card; the address changes on every start,
-    # no uptime guarantee, max 200 requests at once) in front of `share-proxy` (Caddy,
-    # infra/caddy/Caddyfile.share). `make share` restarts the API and chat screen with the public
-    # address (public_api_url, ui_allow_origins) and sign-up closed, and keeps the Mac awake.
-    share_compose_services: list[str] = ["share-proxy", "tunnel"]
-    share_url_pattern: str = r"https://[a-z0-9-]+\.trycloudflare\.com"
-    share_tunnel_wait_seconds: int = 90  # for the tunnel to print its address
+    # Tailscale Funnel (free Personal plan, no card, non-commercial use): a fixed address
+    # https://<share_hostname>.<tailnet>.ts.net with a real certificate and no warning page.
+    # (2026-12-16: Cloudflare quick tunnels were dropped: random address each time, up to 21 min
+    # to publish, and Chrome flagged trycloudflare.com as deceptive. ngrok's and zrok's free
+    # plans put a warning page in front of visitors.) Compose profile "share" = `tailscale` +
+    # `share-proxy` (Caddy, infra/caddy/Caddyfile.share). `make share` restarts the API and chat
+    # screen with the public address (public_api_url, ui_allow_origins) and sign-up closed, and
+    # keeps the Mac awake. The first time, it prints a Tailscale login link (and possibly a link to
+    # allow Funnel); after that the login is kept in the `tailscale_state` volume.
+    share_compose_services: list[str] = ["tailscale", "share-proxy"]
+    share_hostname: str = "northwind-assistant"  # = TS_HOSTNAME in docker-compose.yml
+    share_proxy_port: int = 8080  # Caddy inside the tailscale container's network
+    share_login_url_pattern: str = r"https://login\.tailscale\.com/[A-Za-z0-9/_?=&.-]+"
+    share_login_wait_seconds: int = 900  # for the owner to open the login / allow-Funnel link
     share_start_wait_seconds: int = 180  # for the API (guard models) and chat screen to answer
     share_check_timeout_seconds: float = 10.0
-    # Cloudflare now takes a while to publish a new quick-tunnel name in DNS (measured
-    # 2026-12-16: 11 and 21 minutes), so a running tunnel is always reused, never replaced, and
-    # `make share` waits for the name using DNS over HTTPS (local caches can't hide it).
-    share_public_wait_seconds: int = 2400
-    share_poll_seconds: int = 30
+    # A new Funnel name can take up to 10 minutes to appear in public DNS (Tailscale docs);
+    # checked with DNS over HTTPS, so a "not found" cached by this Mac can't hide it.
+    share_public_wait_seconds: int = 1200
+    share_poll_seconds: int = 15
     share_dns_over_https_url: str = "https://cloudflare-dns.com/dns-query"
     share_state_file: Path = Path("data/share/state.json")  # pids + address (git-ignored)
     share_api_log: Path = Path("~/.knowledge-api.log")

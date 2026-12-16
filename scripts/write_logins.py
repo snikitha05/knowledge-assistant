@@ -42,11 +42,11 @@ def share_text(s, state: dict) -> str:
     questions = "\n".join(f"     {i}. {q}" for i, q in enumerate(s.share_try_questions, 1))
     return f"""Public link   ON since {state.get("started")}   (stop: make share-stop)
     {url}
-    The address changes every time `make share` starts; this file is rewritten each time.
-    Keep this Mac on, awake and online while it is shared.
+    This address stays the same every time `make share` starts (Tailscale Funnel).
+    It works only while this Mac is on, awake, online and sharing.
 
 ----- How to evaluate this project (copy everything below this line and send it) -----
-Enterprise Knowledge Assistant: answers questions only from company documents, with a
+Northwind Knowledge Assistant: answers questions only from company documents, with a
 source for every fact. The documents are fictional ("Northwind Demo Ltd").
 
 Link:      {url}

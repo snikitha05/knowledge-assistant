@@ -39,9 +39,9 @@ def test_total_memory_caps_fit_docker_allotment():
 
 def test_share_profile_is_small_and_never_publishes_ports():
     share = {n: s for n, s in SERVICES.items() if "share" in s.get("profiles", [])}
-    assert set(share) == {"share-proxy", "tunnel"}
+    assert set(share) == {"share-proxy", "tailscale"}
     assert sum(_to_mb(s["mem_limit"]) for s in share.values()) <= 256
-    assert not any("ports" in s for s in share.values())  # reached only through the tunnel
+    assert not any("ports" in s for s in share.values())  # reached only through Tailscale Funnel
     assert all(":latest" not in s["image"] and ":" in s["image"] for s in share.values())
 
 

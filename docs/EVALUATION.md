@@ -1,12 +1,13 @@
 # How to evaluate this project
 
-The **Enterprise Knowledge Assistant** answers questions only from a company's own documents,
+The **Northwind Knowledge Assistant** answers questions only from a company's own documents,
 cites a source for every fact, respects who may read what, and says so when the answer isn't in
 the documents. The 15 documents are fictional ("Northwind Demo Ltd") and cover every supported
 format: PDF with tables, Word, PowerPoint, Excel, CSV, a web page and a scanned image.
 
-**Link and login:** the link changes each time sharing is started, so they are sent separately.
-The owner gets them from `data/logins.txt` (written by `make share`, never stored in git).
+**Link and login:** https://northwind-assistant.tail0b94d5.ts.net (works while the owner's Mac
+is sharing; the address never changes). The password is sent separately: the owner gets it from
+`data/logins.txt` (written by `make share`, never stored in git).
 The reviewer login is `evaluator`: it reads every company document and can add private files,
 but cannot change or delete company documents.
 

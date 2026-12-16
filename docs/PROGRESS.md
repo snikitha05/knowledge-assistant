@@ -1,6 +1,6 @@
 # Progress
 
-**Current status:** Free public link from this Mac (`make share`) for the internship evaluation; Step 10, first half (production packaging, backups, load test, security, runbooks, GitHub CI) complete. Next: **Step 10, second half: cloud server, public HTTPS address, deploy over SSH**.
+**Current status:** Fixed public link from this Mac (`make share`, Tailscale Funnel: https://northwind-assistant.tail0b94d5.ts.net) for the internship evaluation; Step 10, first half (production packaging, backups, load test, security, runbooks, GitHub CI) complete. Next: **Step 10, second half: cloud server, public HTTPS address, deploy over SSH**.
 
 ## Checklist
 - [x] Setup: tools installed, models chosen, git initialised, plan written (2026-12-11)
@@ -23,6 +23,8 @@
         with a tested restore, 50-user load test, security check, 4 runbooks, private GitHub repo with CI (2026-12-13)
   - [x] Extra (user request, 2026-12-16): free public link from this Mac (`make share`), demo passwords moved
         out of the code into `.env`, `evaluator` login, "How to evaluate" note (`docs/EVALUATION.md`)
+  - [x] Extra (2026-12-16): public link moved to Tailscale Funnel (fixed address, no warning page),
+        Northwind branding instead of Chainlit, `make share-check`
   - [ ] 10b: cloud server (Oracle Always Free or VPS), domain, public `https://…`, CD (images to GHCR, deploy over SSH),
         remaining runbooks (deploy, rotate secrets, add a user, alerts)
 
@@ -318,4 +320,30 @@
   - Sign-up invite code replaced (it was shown once in the chat by mistake).
   - Tests: 908 unit (new `test_share.py`: share script, Caddy rules, logins note, passwords only in `.env`),
     `make test-all` 1161 passed + 27 worker; lint clean.
+- **2026-12-16, public link moved from Cloudflare to Tailscale Funnel + Northwind branding:**
+  - **Why:** Chrome showed "You just entered your password on a deceptive site" on the trycloudflare.com link
+    (shared quick-tunnel domains are often flagged). Options checked the same day: ngrok free (account, no card,
+    one fixed domain, but an ngrok warning page for every browser visitor), zrok free (warning page unless a card
+    is added), Tailscale Funnel (free Personal plan, non-commercial use, no warning page in its docs, real
+    certificate, fixed `https://<machine>.<tailnet>.ts.net`, beta, unpublished bandwidth limits). The user agreed
+    to Tailscale's free plan.
+  - **Setup:** compose `tailscale` (v1.104.7, plain `tailscaled`, userspace networking, `tailscale_state` volume) +
+    `share-proxy` (Caddy in its network, Funnel → 127.0.0.1:8080). Address:
+    **https://northwind-assistant.tail0b94d5.ts.net**. The user logged in (link printed by `make share`) and enabled
+    HTTPS on the tailnet DNS page; Funnel was already allowed by the default access rules. DNS for the name
+    answered within a few minutes; the certificate verifies.
+  - **Problems met:** (1) the image's containerboot gives `tailscale up` 60 s, then restarts with a new identity:
+    the first login went to a dead copy → now plain `tailscaled` + `tailscale up` that waits. (2) The stale machine
+    made the new one `northwind-assistant-1` → the user removed it; the name was re-derived by setting a temporary
+    hostname and back. (3) An upload job says "done" a moment before its passages are searchable →
+    `make share-check` waits for chunks.
+  - **Visitor address:** Caddy trusts only 127.0.0.1 (tailscaled) and reads `X-Forwarded-For` strictly from the
+    right; a login with a faked `X-Forwarded-For: 9.9.9.9` was counted under the real public address.
+  - **Branding:** "Northwind Knowledge Assistant" (title, name, description), Northwind favicon, light/dark logos and
+    a 1200×630 link-preview picture in `public/`; the preview URL/picture point at the public address, not Chainlit.
+  - **`make share-check`:** 25 checks through the public address, all PASS (page + branding, no warning page,
+    hidden pages, wrong/old passwords refused, `evaluator` login, sign-up closed, the note's questions answered with
+    working source links, refusal, injection refused, Chainlit login + websocket, private upload cited and deleted).
+    Not looked at in a real browser by Claude.
+  - The old Cloudflare tunnel container was removed (the trycloudflare link no longer works).
 

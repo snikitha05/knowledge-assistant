@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 64" role="img" aria-label="Northwind Knowledge Assistant">
+  <rect width="64" height="64" rx="14" fill="#1f3a5f"/>
+  <path d="M18 46V18h6l16 18V18h6v28h-6L24 28v18z" fill="#ffffff"/>
+  <circle cx="49" cy="15" r="4" fill="#f2a541"/>
+  <text x="80" y="28" font-family="Helvetica, Arial, sans-serif" font-size="22" font-weight="700" fill="#f5f7fa">Northwind</text>
+  <text x="80" y="52" font-family="Helvetica, Arial, sans-serif" font-size="18" fill="#f5f7fa">Knowledge Assistant</text>
+</svg>

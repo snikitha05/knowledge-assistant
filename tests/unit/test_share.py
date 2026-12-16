@@ -10,13 +10,14 @@ import yaml
 
 from app.core.config import Settings
 from scripts import setup_env, share, write_logins
-from ui.run import merged_origins
+from scripts.share_check import brand_problems
+from ui.run import branding, merged_origins
 
 ROOT = Path(__file__).parents[2]
 CADDY_SHARE = (ROOT / "infra" / "caddy" / "Caddyfile.share").read_text()
 CADDY_PROD = (ROOT / "infra" / "caddy" / "Caddyfile").read_text()
 COMPOSE = yaml.safe_load((ROOT / "docker-compose.yml").read_text())["services"]
-URL = "https://brave-quiet-river-lamp.trycloudflare.com"
+URL = "https://northwind-assistant.tail1234ab.ts.net"
 
 
 def settings(**kw) -> Settings:
@@ -75,16 +76,29 @@ def test_evaluator_reads_everything_but_is_not_an_admin():
 # --- the share script ---------------------------------------------------------------------------
 
 
-def test_tunnel_address_is_the_last_one_printed():
-    logs = (
-        "INF Requesting new quick Tunnel on trycloudflare.com...\n"
-        "INF |  https://old-name-one-two.trycloudflare.com   |\n"
-        f"INF |  {URL}   |\n"
-    )
-    assert share.find_url(logs, settings().share_url_pattern) == URL
-    assert share.find_url("no address yet", settings().share_url_pattern) is None
-    # "trycloudflare.com" alone (no https:// name) is never taken for the address
-    assert share.find_url("Requesting new quick Tunnel on trycloudflare.com", r"x^") is None
+def test_newest_login_link_is_found():
+    logs = ("To authenticate, visit:\n\thttps://login.tailscale.com/a/aaa111\n"
+            "To authenticate, visit:\n\thttps://login.tailscale.com/a/bbb222\n")  # fmt: skip
+    pattern = settings().share_login_url_pattern
+    assert share.last_match(logs, pattern) == "https://login.tailscale.com/a/bbb222"
+    funnel = "Funnel is not enabled. Visit https://login.tailscale.com/f/funnel?node=nX1CNTRL now"
+    assert share.last_match(funnel, pattern).endswith("node=nX1CNTRL")
+    assert share.last_match("no link yet", pattern) is None
+    assert share.last_match("https://evil.example.com/login.tailscale.com/a/x", pattern) is None
+
+
+def test_address_comes_from_tailscale_status():
+    status = {"BackendState": "Running", "Self": {"DNSName": URL[8:] + "."}}
+    assert share.address_of(status) == URL
+    assert share.address_of({"BackendState": "NeedsLogin", "Self": {"DNSName": ""}}) is None
+    assert share.address_of({}) is None
+
+
+def test_funnel_on_reads_funnel_status():
+    on = {"AllowFunnel": {URL[8:] + ":443": True}}
+    assert share.funnel_on(on, URL)
+    assert not share.funnel_on({"AllowFunnel": {"other.tail1234ab.ts.net:443": True}}, URL)
+    assert not share.funnel_on({}, URL)
 
 
 def test_public_env_sets_the_address_and_closes_sign_up():
@@ -123,8 +137,8 @@ def test_published_uses_dns_over_https(monkeypatch):
 
     def fake_get(url, params, headers, timeout):
         seen.update(url=url, params=params)
-        found = {"Status": 0, "Answer": [{"data": "104.16.0.1"}]}
-        return httpx.Response(200, json=found if params["name"].startswith("brave") else
+        found = {"Status": 0, "Answer": [{"data": "203.0.113.7"}]}
+        return httpx.Response(200, json=found if params["name"].startswith("northwind") else
                               {"Status": 3})  # fmt: skip
 
     monkeypatch.setattr(share.httpx, "get", fake_get)
@@ -132,7 +146,7 @@ def test_published_uses_dns_over_https(monkeypatch):
     assert share.published(URL, s)
     assert seen == {"url": s.share_dns_over_https_url,
                     "params": {"name": URL[8:], "type": "A"}}  # fmt: skip
-    assert not share.published("https://not-yet-there.trycloudflare.com", s)
+    assert not share.published("https://not-yet-there.tail1234ab.ts.net", s)
 
 
 def test_published_is_false_when_the_dns_check_fails(monkeypatch):
@@ -157,7 +171,7 @@ def test_main_rejects_unknown_commands():
     assert share.main(["share.py", "delete-everything"]) == 2
 
 
-# --- Caddy and the tunnel containers ------------------------------------------------------------
+# --- Caddy and the Tailscale containers --------------------------------------------------------
 
 
 def test_share_proxy_hides_the_same_private_pages_as_production():
@@ -170,18 +184,31 @@ def test_share_proxy_routes_to_the_mac_and_passes_the_visitors_address():
     s = settings()
     assert f"reverse_proxy @api host.docker.internal:{s.api_port}" in CADDY_SHARE
     assert f"reverse_proxy host.docker.internal:{s.ui_port}" in CADDY_SHARE
-    # Cloudflare sets Cf-Connecting-Ip (visitors can't): per-IP rate limits count each visitor
-    forwarded = "header_up X-Forwarded-For {http.request.header.Cf-Connecting-Ip}"
-    assert CADDY_SHARE.count(forwarded) == 2
-    assert "admin off" in CADDY_SHARE
+    # Only tailscaled (127.0.0.1) is trusted, read from the right: a visitor can't fake an address
+    assert "trusted_proxies static 127.0.0.1/32 ::1/128" in CADDY_SHARE
+    assert "trusted_proxies_strict" in CADDY_SHARE
+    assert CADDY_SHARE.count("header_up X-Forwarded-For {client_ip}") == 2
+    assert "Cf-Connecting-Ip" not in CADDY_SHARE and "admin off" in CADDY_SHARE
 
 
-def test_tunnel_points_at_the_share_proxy():
-    command = COMPOSE["tunnel"]["command"]
-    target = command[command.index("--url") + 1]
-    port = re.search(r"^:(\d+) \{", CADDY_SHARE, re.MULTILINE).group(1)
-    assert target == f"http://share-proxy:{port}"
-    assert set(settings().share_compose_services) == {"share-proxy", "tunnel"}
+def test_funnel_reaches_caddy_inside_the_tailscale_container():
+    s = settings()
+    assert COMPOSE["share-proxy"]["network_mode"] == "service:tailscale"
+    assert re.search(rf"^:{s.share_proxy_port} \{{", CADDY_SHARE, re.MULTILINE)
+    assert set(s.share_compose_services) == {"tailscale", "share-proxy"}
+
+
+def test_tailscale_keeps_its_login_and_waits_for_it():
+    ts = COMPOSE["tailscale"]
+    entry = ts["entrypoint"]
+    # plain tailscaled: the image's containerboot gives a login 60 s and then restarts with a
+    # new identity (the first login of 2026-12-16 was lost that way)
+    assert entry[0] == "tailscaled" and "--tun=userspace-networking" in entry
+    statedir = next(a.split("=", 1)[1] for a in entry if a.startswith("--statedir="))
+    assert any(v.endswith(f":{statedir}") and v.startswith("tailscale_state:")
+               for v in ts["volumes"])  # fmt: skip
+    assert "TS_HOSTNAME" not in str(ts)  # the name is set by `tailscale up --hostname=…`
+    assert settings().share_hostname == "northwind-assistant"
 
 
 # --- the logins file and the note for the reviewer --------------------------------------------
@@ -195,11 +222,12 @@ def test_logins_file_has_the_link_login_and_note(monkeypatch):
     assert "Password:  abcde-fghjk-mnpqr-stuvw" in text
     assert all(q in text for q in s.share_try_questions)
     assert "How to evaluate this project" in text and "make share-stop" in text
+    assert "stays the same" in text and "Northwind Knowledge Assistant" in text
 
 
 def test_logins_file_says_when_the_link_is_off():
     text = write_logins.share_text(settings(), {})
-    assert "OFF" in text and "trycloudflare" not in text
+    assert "OFF" in text and "ts.net" not in text
 
 
 def test_logins_file_lists_every_demo_login_without_code_passwords(monkeypatch):
@@ -231,3 +259,46 @@ def test_logins_file_says_sign_up_is_closed_while_sharing(monkeypatch):
     assert "AAAA-BBBB-CCCC" not in write_logins.signup_text(s, sharing=True)
     assert "AAAA-BBBB-CCCC" in write_logins.signup_text(s, sharing=False)
     assert "AAAA-BBBB-CCCC" in write_logins.signup_text(settings(share_signup_open=True), True)
+
+
+# --- branding: Northwind, not Chainlit ----------------------------------------------------------
+
+
+def test_chat_screen_name_matches_settings():
+    import tomllib
+
+    ui = tomllib.loads((ROOT / ".chainlit" / "config.toml").read_text())["UI"]
+    s = settings()
+    assert ui["name"] == s.ui_app_name == "Northwind Knowledge Assistant"
+    assert ui["description"] == s.ui_app_description
+    assert (ROOT / "chainlit.md").read_text().startswith(f"# {s.ui_app_name}")
+
+
+def test_logos_favicon_and_preview_picture_are_ours():
+    from PIL import Image
+
+    for name in ("favicon.svg", "logo_light.svg", "logo_dark.svg"):
+        svg = (ROOT / "public" / name).read_text()
+        assert "Northwind" in svg and "chainlit" not in svg.lower()
+    s = settings()
+    with Image.open(ROOT / s.ui_meta_image_path.lstrip("/")) as og:
+        assert og.size == (1200, 630) and og.format == "PNG"  # link-preview size
+
+
+def test_link_preview_points_at_the_public_address():
+    s = settings(public_api_url=URL)
+    b = branding(s)
+    assert b["name"] == s.ui_app_name and b["description"] == s.ui_app_description
+    assert b["custom_meta_url"] == URL
+    assert b["custom_meta_image_url"] == URL + s.ui_meta_image_path
+    local = branding(settings())  # http://localhost: no preview address (Chainlit's is not used)
+    assert "custom_meta_url" not in local and local["name"] == s.ui_app_name
+
+
+def test_brand_check_spots_chainlit_leftovers():
+    s = settings()
+    good = f'<title>{s.ui_app_name}</title><meta property="og:image" content="{URL}/public/og.png">'
+    assert brand_problems(good, s) == []
+    bad = ("<title>Assistant</title><meta property=\"og:image\" content=\"https://chainlit-cloud"
+           ".s3.eu-west-3.amazonaws.com/logo/chainlit_banner.png\">")  # fmt: skip
+    assert brand_problems(bad, s) == ["page title", "link preview points at Chainlit"]

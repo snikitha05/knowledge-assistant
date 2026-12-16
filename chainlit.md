@@ -1,4 +1,4 @@
-# Knowledge Assistant
+# Northwind Knowledge Assistant
 
 Ask questions about the company documents. Answers come **only** from documents you are allowed
 to read, and every fact is followed by a citation such as **S1**.

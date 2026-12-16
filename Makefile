@@ -8,7 +8,7 @@ LLM_MODEL ?= qwen3:8b
 .PHONY: help setup up up-all langfuse-off down run worker ui test test-all test-worker lint format eval eval-full eval-accept eval-focus eval-points sweep dspy promptfoo redteam logs ps mem model wait sample-docs migrate ingest documents index reindex search seed-users create-user demo-retrieval ask demo-answers dashboards demo-monitoring logins metrics demo-cleanup \
 	backup backups restore-check restore loadtest loadtest-api security ci-check ci-accept \
 	prod-build prod-up prod-up-local prod-down prod-ps prod-logs prod-backup prod-restore-check prod-restore prod-rollback prod-versions \
-	share share-stop share-status
+	share share-stop share-status share-check
 
 help: ## Show this list
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  make %-10s %s\n", $$1, $$2}'
@@ -259,3 +259,6 @@ share-stop: ## Turn the public link off (the app keeps running on this Mac)
 
 share-status: ## Is the public link on, and does it answer?
 	$(UV) run python -u scripts/share.py status
+
+share-check: ## Test the public link from outside like the reviewer (login, questions, upload, branding)
+	$(UV) run python -u scripts/share_check.py

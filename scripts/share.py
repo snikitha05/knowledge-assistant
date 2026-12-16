@@ -3,14 +3,16 @@
 
 start  1. starts the Docker services and Ollama, makes sure the demo logins have their .env
           passwords (`make seed-users`);
-       2. starts `share-proxy` (Caddy) and `tunnel` (a free Cloudflare quick tunnel: no account,
-          no card) and reads the random https://….trycloudflare.com address it prints;
+       2. starts `tailscale` and `share-proxy` (Caddy). The first time only, it prints a link to
+          log in to Tailscale (free Personal plan) and, if Funnel isn't allowed yet, a link to
+          allow it. The address https://<share_hostname>.<tailnet>.ts.net then never changes;
        3. restarts the API and chat screen with that address (source links, allowed origins)
           and sign-up closed, keeps the Mac awake (`caffeinate`), checks the public address
           answers, and writes the link + the reviewer's login + a "How to evaluate" note to
           data/logins.txt (private), then opens it.
-stop   removes the tunnel and Caddy, lets the Mac sleep again, and restarts the API and chat
-       screen for this Mac only (http://localhost:8001, sign-up as before).
+stop   stops Tailscale and Caddy (the login is kept for next time), lets the Mac sleep again,
+       and restarts the API and chat screen for this Mac only (http://localhost:8001, sign-up
+       as before).
 status says whether the link is on and answering.
 
 Every setting is `share_*` in app/core/config.py. Passwords are never printed.
@@ -43,10 +45,22 @@ UV = os.environ.get("UV", "uv")
 # --- pure helpers (unit-tested) ---------------------------------------------------------------
 
 
-def find_url(logs: str, pattern: str) -> str | None:
-    """The last tunnel address cloudflared printed (a restarted tunnel prints a new one)."""
-    found = re.findall(pattern, logs)
+def last_match(text: str, pattern: str) -> str | None:
+    """The last match in a log (e.g. the newest Tailscale login link)."""
+    found = re.findall(pattern, text)
     return found[-1] if found else None
+
+
+def address_of(status: dict) -> str | None:
+    """https://<machine>.<tailnet>.ts.net from `tailscale status --json` (None before login)."""
+    name = (status.get("Self") or {}).get("DNSName", "").rstrip(".")
+    return f"https://{name}" if name else None
+
+
+def funnel_on(funnel_status: dict, url: str) -> bool:
+    """Does `tailscale funnel status --json` show Funnel on for this address (port 443)?"""
+    host = url.split("://", 1)[-1]
+    return bool((funnel_status.get("AllowFunnel") or {}).get(f"{host}:443"))
 
 
 def public_env(url: str | None, s: Settings) -> dict[str, str]:
@@ -148,7 +162,7 @@ def wait_ok(url: str, seconds: float, timeout: float) -> bool:
 
 
 def published(url: str, s: Settings) -> bool:
-    """Is the tunnel's name in public DNS yet? Asked over HTTPS, so a "not found" cached by
+    """Is the address in public DNS yet? Asked over HTTPS, so a "not found" cached by
     this Mac or the router can't hide it."""
     host = url.split("://", 1)[-1].split("/", 1)[0]
     try:
@@ -221,15 +235,62 @@ def write_logins(open_file: bool) -> None:
 # --- commands ---------------------------------------------------------------------------------
 
 
-def tunnel_url(s: Settings) -> str | None:
-    end = time.monotonic() + s.share_tunnel_wait_seconds
-    while time.monotonic() < end:
-        logs = run([*COMPOSE, "logs", "--no-color", "tunnel"], capture_output=True).stdout
-        url = find_url(logs, s.share_url_pattern)
-        if url:
-            return url
-        time.sleep(2)
-    return None
+def tailscale(*args: str, timeout: float = 30) -> subprocess.CompletedProcess:
+    return run([*COMPOSE, "exec", "-T", "tailscale", "tailscale", *args],
+               capture_output=True, timeout=timeout)  # fmt: skip
+
+
+def tailscale_json(*args: str) -> dict:
+    try:
+        out = tailscale(*args, "--json").stdout
+        return json.loads(out) if out.strip() else {}
+    except (subprocess.TimeoutExpired, ValueError):
+        return {}
+
+
+def run_showing_links(cmd: list[str], s: Settings, what: str) -> None:
+    """Run a Tailscale command that may wait for the owner to open a link; show each link."""
+    proc = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            stdin=subprocess.DEVNULL, text=True)  # fmt: skip
+    shown = set()
+    for line in proc.stdout or []:
+        link = last_match(line, s.share_login_url_pattern)
+        if link and link not in shown:
+            print(f"\n  ACTION NEEDED (first time only): open this link and {what}:\n"
+                  f"  {link}\n", flush=True)  # fmt: skip
+            shown.add(link)
+    try:
+        proc.wait(timeout=s.share_login_wait_seconds)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+
+
+def ensure_login(s: Settings) -> str:
+    """Log the container in to Tailscale (the first time, print the link and wait for it);
+    return the fixed public address."""
+    for _ in range(20):  # tailscaled needs a moment after the container starts
+        status = tailscale_json("status")
+        if status.get("BackendState"):
+            break
+        time.sleep(1)
+    if not (status.get("BackendState") == "Running" and address_of(status)):
+        run_showing_links([*COMPOSE, "exec", "-T", "tailscale", "tailscale", "up",
+                           f"--hostname={s.share_hostname}"], s, "log in to Tailscale")  # fmt: skip
+        status = tailscale_json("status")
+    if url := address_of(status):
+        return url
+    sys.exit("Not logged in to Tailscale. Run `make share` again for a new link.")
+
+
+def ensure_funnel(s: Settings, url: str) -> None:
+    """Switch Funnel on (kept in Tailscale's state). The first time, Tailscale may print a link
+    to allow Funnel and HTTPS for the tailnet; it is shown and waited for."""
+    if funnel_on(tailscale_json("funnel", "status"), url):
+        return
+    run_showing_links([*COMPOSE, "exec", "-T", "tailscale", "tailscale", "funnel", "--bg", "--yes",
+                       f"http://127.0.0.1:{s.share_proxy_port}"], s, "allow Funnel")  # fmt: skip
+    if not funnel_on(tailscale_json("funnel", "status"), url):
+        sys.exit("Funnel is not on. Run `make share` again (it prints the link to allow it).")
 
 
 def start(s: Settings) -> int:
@@ -251,12 +312,10 @@ def start(s: Settings) -> int:
             sys.exit("Ollama did not start (see ~/.ollama-serve.log).")
     run([UV, "run", "python", "scripts/seed_users.py"], check=True, capture_output=True)
 
-    print("Opening the free Cloudflare tunnel…")
+    print("Starting Tailscale Funnel…")
     run([*COMPOSE, "up", "-d", *s.share_compose_services], check=True, capture_output=True)
-    url = tunnel_url(s)
-    if not url:
-        run([*COMPOSE, "rm", "-sf", *s.share_compose_services], capture_output=True)
-        sys.exit("Cloudflare did not give an address (is the Mac online?). Try `make share` again.")
+    url = ensure_login(s)
+    ensure_funnel(s, url)
 
     print("Restarting the API and chat screen for the public link (about a minute)…")
     state = {"url": url, **restart_app(s, url), "started": time.strftime("%Y-%m-%d %H:%M")}
@@ -270,7 +329,7 @@ def start(s: Settings) -> int:
     save_state(s, state)
 
     write_logins(open_file=False)
-    print("Waiting for Cloudflare to publish the address (a new one took 10–25 minutes)…")
+    print(f"Checking {url} answers (the very first time, DNS can take up to 10 minutes)…")
     ok = wait_public(url, s)
     write_logins(open_file=True)
     if not ok:
@@ -298,23 +357,19 @@ def stop(s: Settings) -> int:
 
 def status(s: Settings) -> int:
     state = load_state(s)
-    running = run([*COMPOSE, "ps", "-q", "tunnel"], capture_output=True).stdout.strip()
+    running = run([*COMPOSE, "ps", "-q", "tailscale"], capture_output=True).stdout.strip()
     url = state.get("url")
     if not (running and url):
         print("Public link is OFF (start it with `make share`).")
-        return 1
-    logs = run([*COMPOSE, "logs", "--no-color", "tunnel"], capture_output=True).stdout
-    if find_url(logs, s.share_url_pattern) != url:  # e.g. Docker restarted the tunnel
-        print("The tunnel restarted with a new address: run `make share` again.")
         return 1
     ok = wait_ok(f"{url}/health", 1, s.share_check_timeout_seconds)
     print(f"Public link is ON since {state.get('started')}: {url}")
     if ok:
         print("It answers.")
     elif not published(url, s):
-        print("Cloudflare has not published this address yet (a new one took 10–25 minutes).")
+        print("The address is not in public DNS yet (the first time can take 10 minutes).")
     else:
-        print("It is published but does not answer from this Mac: check `make share` ran fully.")
+        print("It does not answer from this Mac: run `make share` again.")
     return 0 if ok else 1
 
 

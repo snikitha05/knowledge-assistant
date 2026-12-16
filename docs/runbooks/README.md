@@ -9,7 +9,7 @@ Short, step-by-step instructions for looking after the Knowledge Assistant. Each
 | Data was lost or damaged; going back to last night | [restore-backup.md](restore-backup.md) |
 | Adding many company documents at once | [add-documents.md](add-documents.md) |
 | A new version broke something | [rollback.md](rollback.md) |
-| Someone outside needs to try it, without a server (free public link) | [public-link.md](public-link.md) |
+| Someone outside needs to try it, without a server (free public link, Tailscale Funnel) | [public-link.md](public-link.md) |
 
 Coming with the cloud server (second half of Step 10): deploy, rotate secrets, add a user,
 what to do when an alert fires.

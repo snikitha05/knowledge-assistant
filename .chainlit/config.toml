@@ -115,7 +115,7 @@ reaction_on_message_received = false
 
 [UI]
 # Name of the assistant.
-name = "Knowledge Assistant"
+name = "Northwind Knowledge Assistant"
 
 # default_theme = "dark"
 
@@ -137,7 +137,7 @@ name = "Knowledge Assistant"
 confirm_new_chat = true
 
 # Description of the assistant. This is used for HTML tags.
-# description = ""
+description = "Answers from company documents, with a source for every fact."
 
 # Chain of Thought (CoT) display mode. Can be "hidden", "tool_call" or "full".
 cot = "hidden"
