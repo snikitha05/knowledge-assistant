@@ -55,3 +55,7 @@ logs/
 .vscode/
 # Evaluation runs (Step 8): one folder per run; baselines and latest scorecards are kept
 eval/reports/*/
+
+# --- AI assistant files (kept locally, never committed) ---
+CLAUDE.md
+.claude/

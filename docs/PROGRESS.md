@@ -292,6 +292,7 @@
   - Tests: 882 unit (new: production files, Caddy, start-up helpers, versions, runbook commands, backups, CI check,
     load-test report, security exceptions), 1135 in `make test-all` (incl. 3 backup/restore integration tests, red
     team 115/115 attacks stopped, 60/60 normal), 27 worker. Lint clean.
+- **2026-12-18, repo made public:** README added (commands checked against the Makefile and compose ports; run steps now include `make seed-users` and `make ui`). CLAUDE.md and `.claude/` kept on the Mac only (git-ignored) and removed from the whole history (backup bundle in the home folder). gitleaks over full history: one false positive (password character set); no real `.env` value, invite code, `.env` or `data/logins.txt` in any commit; old in-history demo passwords checked as no longer working.
 - **2026-12-16, security check before sharing the repo:** `.env`, `data/logins.txt` and real secrets were never
   committed (every real `.env` value searched in all 25 commits; gitleaks over full history: no leaks; `.env.example`
   only placeholders in every version). History rewritten once to drop the Claude co-author line (files, authors and
