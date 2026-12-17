@@ -1,4 +1,6 @@
-"""Load prompts from `prompts/*.yaml` (CLAUDE.md rule 3). Every prompt must have a `version`."""
+"""Load prompts from `prompts/*.yaml` (project rule: every prompt lives there).
+
+Every prompt must have a `version`."""
 
 from dataclasses import dataclass, field
 from functools import lru_cache

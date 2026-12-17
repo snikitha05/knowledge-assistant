@@ -1,4 +1,4 @@
-"""User-facing guardrail messages from `prompts/guardrails.yaml` (versioned, CLAUDE.md rule 3)."""
+"""User-facing guardrail messages from `prompts/guardrails.yaml` (versioned, like every prompt)."""
 
 from dataclasses import dataclass
 from functools import lru_cache

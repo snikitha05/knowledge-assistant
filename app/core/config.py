@@ -1,4 +1,4 @@
-"""All application settings live here (CLAUDE.md rule 3).
+"""All application settings live here (project rule: no hard-coded values elsewhere).
 
 Values are read from environment variables / the `.env` file.
 Defaults are safe for local development. Secrets have no usable default;
